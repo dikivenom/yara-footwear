@@ -13,25 +13,28 @@ class Register extends Component
     public string $name            = '';
     public string $email           = '';
     public string $password        = '';
-    public string $passwordConfirm = '';
+    public string $passwordConfirmation = '';
     public string $redirectTo      = '';
 
     public function register(): void
     {
-        // Rate limiter — max 5 registrasi per IP per 10 menit
+        \Log::info('Register method called', ['email' => $this->email]);
         $key = 'register.' . request()->ip();
 
-        if (RateLimiter::tooManyAttempts($key, 5)) {
-            $seconds = RateLimiter::availableIn($key);
-            $this->addError('email', "Terlalu banyak percobaan. Coba lagi dalam {$seconds} detik.");
-            return;
-        }
+        // Hitung SEMUA percobaan (termasuk yang gagal validasi) — mencegah spam
+        // RateLimiter::hit($key, 600); // decay 10 menit
+
+        // if (RateLimiter::tooManyAttempts($key, 5)) {
+        //     $seconds = RateLimiter::availableIn($key);
+        //     $this->addError('email', "Terlalu banyak percobaan. Coba lagi dalam {$seconds} detik.");
+        //     return;
+        // }
 
         $this->validate([
             'name'            => 'required|string|min:2|max:100|regex:/^[\pL\s\-]+$/u',
-            'email'           => 'required|email:rfc,dns|max:255|unique:users,email',
+            'email'           => 'required|email:rfc,dns,spoof,filter|max:255|unique:users,email',
             'password'        => 'required|min:8|max:128|regex:/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/',
-            'passwordConfirm' => 'required|same:password',
+            'passwordConfirmation' => 'required|same:password',
         ], [
             'name.required'            => 'Nama lengkap wajib diisi.',
             'name.min'                 => 'Nama minimal 2 karakter.',
@@ -45,11 +48,9 @@ class Register extends Component
             'password.min'             => 'Kata sandi minimal 8 karakter.',
             'password.max'             => 'Kata sandi maksimal 128 karakter.',
             'password.regex'           => 'Kata sandi harus mengandung huruf besar, huruf kecil, dan angka.',
-            'passwordConfirm.required' => 'Konfirmasi kata sandi wajib diisi.',
-            'passwordConfirm.same'     => 'Konfirmasi kata sandi tidak sesuai.',
+            'passwordConfirmation.required' => 'Konfirmasi kata sandi wajib diisi.',
+            'passwordConfirmation.same'     => 'Konfirmasi kata sandi tidak sesuai.',
         ]);
-
-        RateLimiter::hit($key, 600); // decay 10 menit
 
         $user = User::create([
             'name'     => trim($this->name),
@@ -61,7 +62,10 @@ class Register extends Component
         Auth::login($user);
         session()->regenerate();
 
-        $this->reset(['name', 'email', 'password', 'passwordConfirm']);
+        // Reset rate limiter setelah registrasi berhasil
+        RateLimiter::clear($key);
+
+        $this->reset(['name', 'email', 'password', 'passwordConfirmation']);
         $this->resetErrorBag();
 
         $this->dispatch('auth-login-success',
@@ -72,7 +76,7 @@ class Register extends Component
 
     public function switchToLogin(): void
     {
-        $this->reset(['name', 'email', 'password', 'passwordConfirm']);
+        $this->reset(['name', 'email', 'password', 'passwordConfirmation']);
         $this->resetErrorBag();
         $this->dispatch('switch-to-login');
     }

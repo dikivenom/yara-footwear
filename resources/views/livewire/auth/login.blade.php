@@ -1,8 +1,7 @@
 <div>
     <div class="text-center mb-8">
         <img src="{{ asset('img/yara-icon.png') }}" class="h-10 mx-auto mb-3" alt="Yara Logo">
-        <h2 class="text-2xl font-cormorant font-semibold text-[#2b2019]">Masuk</h2>
-        <p class="text-sm text-[#9d8f84] mt-1">Selamat datang kembali</p>
+        <h2 class="text-2xl font-cormorant font-semibold text-[#2b2019]">Login</h2>
     </div>
 
     <div class="space-y-4">
@@ -23,7 +22,7 @@
             @enderror
         </div>
         <button wire:click="login" wire:loading.attr="disabled"
-            class="w-full py-3 bg-[#c79375] text-white rounded-xl text-sm font-medium hover:bg-[#b57f62] transition disabled:opacity-70">
+            class="cursor-pointer w-full py-3 bg-[#c79375] text-white rounded-xl text-sm font-medium hover:bg-[#b57f62] transition disabled:opacity-70">
             <span wire:loading.remove wire:target="login">Masuk</span>
             <span wire:loading wire:target="login">Memproses...</span>
         </button>
@@ -31,7 +30,7 @@
 
     <p class="text-center text-sm text-[#9d8f84] mt-6">
         Belum punya akun?
-        <button wire:click="switchToRegister" class="text-[#c79375] hover:underline">
+        <button wire:click="switchToRegister" class="cursor-pointer text-[#c79375] hover:underline">
             Daftar di sini
         </button>
     </p>

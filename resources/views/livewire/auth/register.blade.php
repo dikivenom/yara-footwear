@@ -1,8 +1,7 @@
 <div>
     <div class="text-center mb-8">
         <img src="{{ asset('img/yara-icon.png') }}" class="h-10 mx-auto mb-3" alt="Yara Logo">
-        <h2 class="text-2xl font-cormorant font-semibold text-[#2b2019]">Daftar</h2>
-        <p class="text-sm text-[#9d8f84] mt-1 font-bold">Buat akun baru</p>
+        <h2 class="text-2xl font-cormorant font-semibold text-[#2b2019]">Register</h2>
     </div>
 
     <form class="space-y-4" wire:submit="register">

@@ -1,5 +1,8 @@
 FROM php:8.4-fpm
 
+ARG UID=1000
+ARG GID=1000
+
 # Install system dependencies
 RUN apt-get update && apt-get install -y \
     git \
@@ -32,21 +35,31 @@ RUN apt-get update && apt-get install -y \
 # Install Composer
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
+# Create application user matching host UID/GID
+RUN groupadd --gid ${GID} appuser \
+    && useradd \
+        --uid ${UID} \
+        --gid ${GID} \
+        --create-home \
+        --shell /bin/bash \
+        appuser
+
 WORKDIR /var/www
 
 COPY . .
 
-RUN composer install --no-interaction --prefer-dist --optimize-autoloader
+# Install dependencies during image build
+RUN composer install --no-interaction --prefer-dist --optimize-autoloader \
+    && npm install \
+    && npm run build
 
-RUN npm install && npm run build
-
-RUN chown -R www-data:www-data /var/www \
+# Laravel permissions
+RUN chown -R appuser:appuser /var/www \
     && chmod -R 775 /var/www/storage \
-    && chmod -R 775 /var/www/bootstrap/cache \
-    && mkdir -p /var/www/storage/framework/views \
-    && mkdir -p /var/www/storage/framework/cache \
-    && mkdir -p /var/www/storage/framework/sessions \
-    && mkdir -p /var/www/storage/logs
+    && chmod -R 775 /var/www/bootstrap/cache
+
+USER appuser
 
 EXPOSE 9000
+
 CMD ["php-fpm"]

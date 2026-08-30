@@ -1,0 +1,3 @@
+session('cart')
+session()->forget('cart')
+exit

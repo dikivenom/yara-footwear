@@ -21,15 +21,6 @@ class CartCounter extends Component
         $this->count = app(CartService::class)->getCount();
     }
 
-  
-    #[On('local-cart-count-updated')]
-    public function updateLocalCount(int $count): void
-    {
-        if (!auth()->check()) {
-            $this->count = $count;
-        }
-    }
-
     public function render()
     {
         return view('livewire.cart-counter');
