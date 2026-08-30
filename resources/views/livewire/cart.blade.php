@@ -23,44 +23,61 @@
             <div class="flex-1 space-y-3">
                 @foreach ($cartItems as $item)
                 @php
-                $thumbnail = \Illuminate\Support\Str::startsWith($item['thumbnail'], ['http://', 'https://'])
-                    ? $item['thumbnail']
-                    : \Illuminate\Support\Facades\Storage::url($item['thumbnail']);
+                    $isDb = !is_array($item);
+
+                    $variantId = $isDb ? $item->product_variant_id : $item['variant_id'];
+
+                    $product = $isDb ? $item->productVariant->product : null;
+
+                    $productName = $isDb ? $product->name : $item['product_name'];
+                    $productSlug = $isDb ? ($product->slug ?? $product->id) : $item['product_slug'];
+                    $price       = $isDb ? $product->price : $item['price'];
+                    $qty         = $isDb ? $item->quantity : $item['quantity'];
+                    $color       = $isDb ? ($item->productVariant->color->name ?? '-') : $item['color'];
+                    $size        = $isDb ? ($item->productVariant->size->size ?? '-') : $item['size'];
+
+                    $thumbnail = $isDb
+                        ? $product->thumbnail_url
+                        : (
+                            \Illuminate\Support\Str::startsWith($item['thumbnail'], ['http://', 'https://'])
+                                ? $item['thumbnail']
+                                : \Illuminate\Support\Facades\Storage::url($item['thumbnail'])
+                        );
                 @endphp
                 <div class="bg-white rounded-xl border border-[#ece5df] p-4">
                     <div class="flex gap-3">
-                        <a href="{{ route('products.show', $item['product_slug']) }}" class="shrink-0">
-                            <img src="{{ $thumbnail }}" alt="{{ $item['product_name'] }}"
+                        <a href="{{ route('products.show', $productSlug) }}" class="shrink-0">
+                            <img src="{{ $thumbnail }}" alt="{{ $productName }}"
                                 class="w-20 h-20 object-cover rounded-lg border border-[#ece5df]">
                         </a>
                         <div class="flex-1 min-w-0">
                             <div class="flex justify-between items-start gap-2">
-                                <a href="{{ route('products.show', $item['product_slug']) }}"
+                                <a href="{{ route('products.show', $productSlug) }}"
                                     class="font-semibold text-[#2b2019] text-sm leading-snug line-clamp-2">
-                                    {{ $item['product_name'] }}
+                                    {{ $productName }}
                                 </a>
                                 <p class="text-sm font-semibold text-[#2b2019] shrink-0">
-                                    Rp {{ number_format($item['price'] * $item['quantity'], 0, ',', '.') }}
+                                    Rp {{ number_format($price * $qty, 0, ',', '.') }}
                                 </p>
                             </div>
                             <p class="text-xs text-[#9d8f84] mt-1">
-                                {{ $item['color'] }} · {{ $item['size'] }}
+                                {{ $color }} · {{ $size }}
                             </p>
                             <p class="text-sm font-medium text-[#8a5c44] mt-0.5">
-                                Rp {{ number_format($item['price'], 0, ',', '.') }}
+                                Rp {{ number_format($price, 0, ',', '.') }}
                             </p>
 
                             <div class="flex items-center justify-between mt-3">
                                 <div class="flex items-center border border-[#e0d3c7] rounded-xl overflow-hidden">
                                     <button
-                                        wire:click="updateQuantity({{ $item['variant_id'] }}, {{ $item['quantity'] - 1 }})"
+                                        wire:click="updateQuantity({{ $variantId }}, {{ $qty - 1 }})"
                                         class="w-9 h-9 flex items-center justify-center text-[#5b4639] hover:bg-[#f7f1eb] transition text-lg cursor-pointer">−</button>
-                                    <span class="w-8 text-center text-sm font-medium text-[#3c2d22]">{{ $item['quantity'] }}</span>
+                                    <span class="w-8 text-center text-sm font-medium text-[#3c2d22]">{{ $qty }}</span>
                                     <button
-                                        wire:click="updateQuantity({{ $item['variant_id'] }}, {{ $item['quantity'] + 1 }})"
+                                        wire:click="updateQuantity({{ $variantId }}, {{ $qty + 1 }})"
                                         class="w-9 h-9 flex items-center justify-center text-[#5b4639] hover:bg-[#f7f1eb] transition text-lg cursor-pointer">+</button>
                                 </div>
-                                <button wire:click="deleteItem({{ $item['variant_id'] }})"
+                                <button wire:click="deleteItem({{ $variantId }})"
                                     class="text-[#9d8f84] hover:text-red-500 transition p-1.5 cursor-pointer">
                                     <i class="fa-regular fa-trash-can"></i>
                                 </button>

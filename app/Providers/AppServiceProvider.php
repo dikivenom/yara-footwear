@@ -7,6 +7,9 @@ use App\Services\CheckoutService;
 use App\Services\MidtransService;
 use App\Services\RajaOngkirService;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Auth\Events\Login;
+use App\Listeners\MergeSessionCartOnLogin;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -26,6 +29,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+            Event::listen(Login::class, MergeSessionCartOnLogin::class);
     }
 }

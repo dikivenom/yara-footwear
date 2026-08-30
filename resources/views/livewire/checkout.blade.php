@@ -189,31 +189,51 @@
 
                     {{-- Cart Items --}}
                     <div class="space-y-3 mb-4">
-                        @foreach($cartItems as $item)
-                        @php
-                        $isDb = auth()->check();
-                        $name = $isDb ? $item->productVariant->product->name : $item['product_name'];
-                        $price = $isDb ? $item->productVariant->product->price : $item['price'];
-                        $qty = $isDb ? $item->quantity : $item['quantity'];
-                        $color = $isDb ? ($item->productVariant->color->name ?? '-') : $item['color'];
-                        $size = $isDb ? ($item->productVariant->size->size ?? '-') : $item['size'];
-                        $thumb = $isDb ? $item->productVariant->product->thumbnail_url
-                        : (\Illuminate\Support\Str::startsWith($item['thumbnail'], ['http://', 'https://'])
-                        ? $item['thumbnail']
-                        : \Illuminate\Support\Facades\Storage::url($item['thumbnail']));
-                        @endphp
-                        <div class="flex gap-3">
-                            <img src="{{ $thumb }}" alt="{{ $name }}"
-                                class="w-14 h-14 object-cover rounded-lg border border-[#ece5df] shrink-0">
-                            <div class="flex-1 min-w-0">
-                                <p class="text-xs font-medium text-[#2b2019] line-clamp-2">{{ $name }}</p>
-                                <p class="text-xs text-[#9d8f84]">{{ $color }} · {{ $size }} · x{{ $qty }}</p>
-                                <p class="text-xs font-semibold text-[#8a5c44] mt-0.5">
-                                    Rp {{ number_format((int) $price * $qty, 0, ',', '.') }}
-                                </p>
-                            </div>
-                        </div>
-                        @endforeach
+                    @foreach($cartItems as $item)
+    @php
+        $isDb = !is_array($item);
+
+        $variantId = $isDb ? $item->product_variant_id : $item['variant_id'];
+
+        $product = $isDb ? $item->productVariant->product : null;
+
+        $productName = $isDb ? $product->name : $item['product_name'];
+        $productSlug = $isDb ? ($product->slug ?? $product->id) : $item['product_slug'];
+        $price       = $isDb ? $product->price : $item['price'];
+        $qty         = $isDb ? $item->quantity : $item['quantity'];
+        $color       = $isDb ? ($item->productVariant->color->name ?? '-') : $item['color'];
+        $size        = $isDb ? ($item->productVariant->size->size ?? '-') : $item['size'];
+        $stock       = $isDb ? $item->productVariant->stock : $item['stock'];
+
+        $thumbnail = $isDb
+            ? $product->thumbnail_url
+            : (
+                \Illuminate\Support\Str::startsWith($item['thumbnail'], ['http://', 'https://'])
+                    ? $item['thumbnail']
+                    : \Illuminate\Support\Facades\Storage::url($item['thumbnail'])
+            );
+    @endphp
+
+
+    <div class="flex gap-3">
+        <img src="{{ $thumbnail }}" alt="{{ $name }}"
+            class="w-14 h-14 object-cover rounded-lg border border-[#ece5df] shrink-0">
+
+        <div class="flex-1 min-w-0">
+            <p class="text-xs font-medium text-[#2b2019] line-clamp-2">
+                {{ $name }}
+            </p>
+
+            <p class="text-xs text-[#9d8f84]">
+                {{ $color }} · {{ $size }} · x{{ $qty }}
+            </p>
+
+            <p class="text-xs font-semibold text-[#8a5c44] mt-0.5">
+                Rp {{ number_format((int) $price * $qty, 0, ',', '.') }}
+            </p>
+        </div>
+    </div>
+@endforeach
                     </div>
 
                     <div class="border-t border-[#ece5df] pt-4 space-y-2 text-sm text-[#4d3a2f]">

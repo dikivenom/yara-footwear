@@ -12,6 +12,7 @@ class Account extends Component
 {
 
     public bool $showWishlistModal = false;
+        public string $orderStatus       = ''; 
 
 
     #[Url(as: 'tab')]
