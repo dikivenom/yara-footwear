@@ -1,81 +1,53 @@
 <div>
-    <!-- HOMEPAGE BANNERS -->
-    <section class="bg-white">
+<!-- HOMEPAGE BANNERS -->
+<section class="bg-white">
 
-        <!-- Carousel Homepage Banners -->
-        <div id="hs-carousel-hero" class="relative"
-            data-hs-carousel='{"loadingClasses": "opacity-0", "dotsItemClasses": "hs-carousel-active:bg-primary-active hs-carousel-active:border-primary-active size-3 border border-line-4 rounded-full cursor-pointer", "isAutoPlay": true, "isInfiniteLoop": true}'>
-            <div class="hs-carousel relative w-full overflow-hidden aspect-2/1" style="aspect-ratio: 2/1;">
-                <!-- Carousel Body Homepage Banners -->
-                <div
-                    class="hs-carousel-body flex flex-nowrap absolute top-0 bottom-0 inset-s-0 transition-transform duration-700 opacity-0">
-                    @forelse ($heroCarousels as $carousel)
-                    <div class="hs-carousel-slide">
-                        <div class="flex justify-center h-full bg-surface">
-                            @if ($carousel->link)
-                            <a href="{{ $carousel->link }}" class="block w-full h-full">
-                                <img class="w-full h-full object-cover" src="{{ Storage::url($carousel->image) }}"
-                                    alt="Banner">
-                            </a>
-                            @else
-                            <img class="w-full h-full object-cover" src="{{ Storage::url($carousel->image) }}"
-                                alt="Banner">
-                            @endif
-                        </div>
-                    </div>
-                    @empty
-                    <div class="hs-carousel-slide">
-                        <div class="flex justify-center h-full bg-surface">
-                            <img class="w-full h-full object-cover" src="https://picsum.photos/1200/600">
-                        </div>
-                    </div>
-                    @endforelse
-                </div>
-                <!-- END HOMEPAGE BANNERS -->
-            </div>
+<!-- Carousel Homepage Banners -->
+<div id="hero-carousel" class="relative w-full" data-carousel="static">
+    <!-- Carousel wrapper -->
+    <div class="relative w-full overflow-hidden aspect-9/13 md:aspect-21/5">
 
-            <!-- Arrows -->
-            {{-- <button type="button"
-                class="hs-carousel-prev hs-carousel-disabled:opacity-50 hs-carousel-disabled:cursor-default absolute top-1/2 inset-s-2 inline-flex justify-center items-center size-10 bg-layer text-layer-foreground rounded-full shadow-2xs hover:bg-layer-hover -translate-y-1/2 focus:outline-hidden">
-                <span class="text-2xl" aria-hidden="true">
-                    <svg class="shrink-0 size-5" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
-                        viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                        stroke-linejoin="round">
-                        <path d="m15 18-6-6 6-6" />
-                    </svg>
-                </span>
-                <span class="sr-only">Previous</span>
-            </button>
-            <button type="button"
-                class="hs-carousel-next hs-carousel-disabled:opacity-50 hs-carousel-disabled:cursor-default absolute top-1/2 inset-e-2 inline-flex justify-center items-center size-10 bg-layer text-layer-foreground rounded-full shadow-2xs hover:bg-layer-hover -translate-y-1/2 focus:outline-hidden">
-                <span class="sr-only">Next</span>
-                <span class="text-2xl" aria-hidden="true">
-                    <svg class="shrink-0 size-5" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
-                        viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                        stroke-linejoin="round">
-                        <path d="m9 18 6-6-6-6" />
-                    </svg>
-                </span>
-            </button> --}}
-            <!-- End Arrows -->
-
-            {{-- <div class="hs-carousel-pagination flex justify-center absolute bottom-3 inset-s-0 inset-e-0 gap-x-2">
-            </div>
-            --}}
-            <!-- End Pagination -->
+        @forelse ($heroCarousels as $index => $carousel)
+        <div class="{{ $index === 0 ? '' : 'hidden' }} duration-700 ease-in-out"
+            data-carousel-item="{{ $index === 0 ? 'active' : '' }}">
+            @if ($carousel->link)
+            <a href="{{ $carousel->link }}" class="block absolute inset-0">
+                {{-- Mobile --}}
+                <img src="{{ Storage::url($carousel->image_mobile) }}" alt="Banner"
+                    class="md:hidden absolute block w-full h-full object-cover top-0 left-0">
+                {{-- Desktop --}}
+                <img src="{{ Storage::url($carousel->image_desktop) }}" alt="Banner"
+                    class="hidden md:block absolute w-full h-full object-cover top-0 left-0">
+            </a>
+            @else
+            <img src="{{ Storage::url($carousel->image_mobile) }}" alt="Banner"
+                class="md:hidden absolute block w-full h-full object-cover top-0 left-0">
+            <img src="{{ Storage::url($carousel->image_desktop) }}" alt="Banner"
+                class="hidden md:block absolute w-full h-full object-cover top-0 left-0">
+            @endif
         </div>
-        <!-- End Carousel -->
-    </section>
+        @empty
+        <div class="duration-700 ease-in-out" data-carousel-item="active">
+            <img src="https://picsum.photos/900/1300" alt="Banner"
+                class="md:hidden absolute block w-full h-full object-cover top-0 left-0">
+            <img src="https://picsum.photos/1200/300" alt="Banner"
+                class="hidden md:block absolute w-full h-full object-cover top-0 left-0">
+        </div>
+        @endforelse
+
+    </div>
+</div>
+<!-- END Homepage Banners -->
 
 
 
 {{-- KOLEKSI --}}
-<section id="koleksi" class="mt-8 w-[95%] md:w-[80%] mx-auto">
+<section id="koleksi" class="mt-8 w-[95%] md:w-[90%] mx-auto">
     <h1 class="font-cormorant text-center text-2xl mt-14 mb-10 md:text-3xl">Koleksi</h1>
 
     <div class="relative px-2 md:px-6">
         <div id="hs-carousel-koleksi" class="relative w-full flex items-center gap-x-2 md:gap-x-4"
-            data-hs-carousel='{"loadingClasses": "opacity-0", "isDraggable": true, "slidesQty": {"xs": 1.7, "sm": 5}}'>
+            data-hs-carousel='{"loadingClasses": "opacity-0","isDraggable": true, "slidesQty": {"xs": 2, "sm": 2, "md": 3, "lg": 6}}'>
 
             <button type="button"
                 class="hs-carousel-prev hs-carousel-disabled:opacity-30 shrink-0 hidden md:flex items-center justify-center w-9 h-9 bg-[#e2cbb8] hover:brightness-95 rounded-full shadow-sm transition z-10">

@@ -4,9 +4,15 @@
         <div class="bg-white border-gray-800 rounded-xl shadow-lg hover:shadow-md transition-shadow duration-300">
 
             <div class="overflow-hidden rounded-t-[9px]">
-                <div class="w-full relative bg-gray-50" style="height: 220px;">
-                    <img class="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
-                        src="{{ $product->thumbnail_url }}" alt="{{ $product->name }}">
+                <div class="w-full h-full relative bg-gray-50" >
+                  <div class="aspect-square md:aspect-auto overflow-hidden">
+    <img
+        class="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
+        src="{{ $product->thumbnail_url }}"
+        alt="{{ $product->name }}"
+        loading="lazy"
+    >
+</div>
                 </div>
             </div>
 

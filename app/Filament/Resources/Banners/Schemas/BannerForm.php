@@ -11,14 +11,28 @@ class BannerForm
 {
     public static function configure(Schema $schema): Schema
     {
-        return $schema
+         return $schema
             ->components([
                 TextInput::make('title'),
-                FileUpload::make('image')
+
+                FileUpload::make('image_mobile')
+                    ->label('Gambar Mobile (rasio 9:13)')
                     ->image()
                     ->disk('public')
                     ->directory('banners')
+                    ->imageEditor()
+                    ->imageEditorAspectRatios(['9:13'])
                     ->required(),
+
+                FileUpload::make('image_desktop')
+                    ->label('Gambar Desktop (rasio 21:5)')
+                    ->image()
+                    ->disk('public')
+                    ->directory('banners')
+                    ->imageEditor()
+                    ->imageEditorAspectRatios(['21:5'])
+                    ->required(),
+
                 TextInput::make('link'),
                 TextInput::make('location')
                     ->required()
