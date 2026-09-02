@@ -16,7 +16,7 @@ class BannerForm
                 TextInput::make('title'),
 
                 FileUpload::make('image_mobile')
-                    ->label('Gambar Mobile (rasio 9:13)')
+                  ->label('Gambar Mobile (900 × 1300 px | rasio 9:13)')
                     ->image()
                     ->disk('public')
                     ->directory('banners')
@@ -25,7 +25,7 @@ class BannerForm
                     ->required(),
 
                 FileUpload::make('image_desktop')
-                    ->label('Gambar Desktop (rasio 21:5)')
+               ->label('Gambar Desktop (2100 × 500 px | rasio 21:5)')
                     ->image()
                     ->disk('public')
                     ->directory('banners')

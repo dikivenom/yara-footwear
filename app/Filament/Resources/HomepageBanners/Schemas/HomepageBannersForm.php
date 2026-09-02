@@ -13,11 +13,22 @@ class HomepageBannersForm
     {
         return $schema
             ->components([
-                FileUpload::make('image')
-                    ->label('Banner Image (rasio 2:1, contoh: 1200x600)')
+                FileUpload::make('image_mobile')
+                    ->label('Gambar Mobile (rasio 9:13)')
                     ->disk('public')
                     ->directory('homepage-banners')
                     ->image()
+                    ->imageEditor()
+                    ->imageEditorAspectRatios(['9:13'])
+                    ->required(),
+
+                FileUpload::make('image_desktop')
+                    ->label('Gambar Desktop (rasio 21:5)')
+                    ->disk('public')
+                    ->directory('homepage-banners')
+                    ->image()
+                    ->imageEditor()
+                    ->imageEditorAspectRatios(['21:5'])
                     ->required(),
 
                 TextInput::make('link')

@@ -42,51 +42,97 @@
 
 
 {{-- KOLEKSI --}}
-<section id="koleksi" class="mt-8 w-[95%] md:w-[90%] mx-auto">
-    <h1 class="font-cormorant text-center text-2xl mt-14 mb-10 md:text-3xl">Koleksi</h1>
 
-    <div class="relative px-2 md:px-6">
-        <div id="hs-carousel-koleksi" class="relative w-full flex items-center gap-x-2 md:gap-x-4"
-            data-hs-carousel='{"loadingClasses": "opacity-0","isDraggable": true, "slidesQty": {"xs": 2, "sm": 2, "md": 3, "lg": 6}}'>
+<section id="koleksi" class="mt-8 w-[88%] md:w-[97%] mx-auto">
 
-            <button type="button"
-                class="hs-carousel-prev hs-carousel-disabled:opacity-30 shrink-0 hidden md:flex items-center justify-center w-9 h-9 bg-[#e2cbb8] hover:brightness-95 rounded-full shadow-sm transition z-10">
-                <svg xmlns="http://www.w3.org/2000/svg" width="1.5em" height="1.5em" viewBox="0 0 24 24">
-                    <path fill="white"
-                        d="m11.29 12l3.54-3.54a1 1 0 0 0 0-1.41a1 1 0 0 0-1.42 0l-4.24 4.24a1 1 0 0 0 0 1.42L13.41 17a1 1 0 0 0 .71.29a1 1 0 0 0 .71-.29a1 1 0 0 0 0-1.41Z" />
+    <h1 class="font-cormorant text-center text-2xl mt-14 mb-10 md:text-3xl">
+        Koleksi
+    </h1>
+
+    <div name="parent-koleksi" class="relative px-2 md:px-6 md:flex md:gap-6 items-start md:items-center justify-center">
+
+        {{-- BANNER --}}
+        <div name="banner-koleksi" class="aspect-square w-full md:w-1/3 shrink-0 bg-red-600 rounded-xl overflow-hidden mb-6 md:mb-0">
+        </div>
+
+        {{-- CAROUSEL --}}
+        <div
+            id="hs-carousel-koleksi"
+            class="relative w-full md:flex-1 md:min-w-0 flex items-center gap-x-1 md:gap-x-2"
+            data-hs-carousel='{"loadingClasses":"opacity-0","isDraggable":true,"slidesQty":{"xs":2,"sm":4,"md":3,"lg":3}}'
+        >
+
+            {{-- PREVIOUS --}}
+            <button
+                type="button"
+                class="hs-carousel-prev hs-carousel-disabled:opacity-30 shrink-0 hidden md:flex items-center justify-center w-8 h-8 bg-[#e2cbb8] hover:brightness-95 rounded-full shadow-sm transition z-10"
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" width="1.4em" height="1.4em" viewBox="0 0 24 24">
+                    <path
+                        fill="white"
+                        d="m11.29 12l3.54-3.54a1 1 0 0 0 0-1.41a1 1 0 0 0-1.42 0l-4.24 4.24a1 1 0 0 0 0 1.42L13.41 17a1 1 0 0 0 .71.29a1 1 0 0 0 .71-.29a1 1 0 0 0 0-1.41Z"
+                    />
                 </svg>
             </button>
 
-            <div class="hs-carousel relative w-full min-h-72 overflow-hidden pb-14">
+            {{-- VIEWPORT --}}
+            <div class="hs-carousel relative w-full overflow-hidden">
+
                 <div class="hs-carousel-body flex flex-nowrap relative gap-x-3 transition-transform duration-700 opacity-0">
+
                     @forelse ($products as $product)
-                    <div class="hs-carousel-slide h-full">
-                        @include('components.carousel-card', ['product' => $product])
-                    </div>
-                    @empty
-                    <div class="hs-carousel-slide h-full">
-                        <div class="bg-white border border-gray-100 rounded-xl overflow-hidden shadow-sm">
-                            <div class="aspect-3/4 bg-gray-50 flex items-center justify-center text-gray-400 text-sm">
-                                Belum ada produk</div>
-                            <div class="px-3 py-2.5">
-                                <h3 class="text-sm font-cormorant text-gray-400 truncate">Kosong</h3>
-                            </div>
+
+                        <div class="hs-carousel-slide h-full min-w-0">
+
+                            @include('components.carousel-card', ['product' => $product])
+
                         </div>
-                    </div>
+
+                    @empty
+
+                        <div class="hs-carousel-slide h-full min-w-0">
+
+                            <div class="bg-white border border-gray-100 rounded-xl overflow-hidden shadow-sm">
+
+                                <div class="aspect-3/4 bg-gray-50 flex items-center justify-center text-gray-400 text-sm">
+                                    Belum ada produk
+                                </div>
+
+                                <div class="px-3 py-2.5">
+                                    <h3 class="text-sm font-cormorant text-gray-400 truncate">
+                                        Kosong
+                                    </h3>
+                                </div>
+
+                            </div>
+
+                        </div>
+
                     @endforelse
+
                 </div>
+
             </div>
 
-            <button type="button"
-                class="hs-carousel-next hs-carousel-disabled:opacity-30 shrink-0 hidden md:flex items-center justify-center w-9 h-9 bg-[#e2cbb8] hover:brightness-95 rounded-full shadow-sm transition z-10">
-                <svg xmlns="http://www.w3.org/2000/svg" width="1.5em" height="1.5em" viewBox="0 0 24 24">
-                    <path fill="white"
-                        d="m14.83 11.29l-4.24-4.24a1 1 0 0 0-1.42 0a1 1 0 0 0 0 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41a1 1 0 0 0 .71.29a1 1 0 0 0 .71-.29l4.24-4.24a1 1 0 0 0 0-1.42" />
+            {{-- NEXT --}}
+            <button
+                type="button"
+                class="hs-carousel-next hs-carousel-disabled:opacity-30 shrink-0 hidden md:flex items-center justify-center w-8 h-8 bg-[#e2cbb8] hover:brightness-95 rounded-full shadow-sm transition z-10"
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" width="1.4em" height="1.4em" viewBox="0 0 24 24">
+                    <path
+                        fill="white"
+                        d="m14.83 11.29l-4.24-4.24a1 1 0 0 0-1.42 0a1 1 0 0 0 0 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41a1 1 0 0 0 .71.29a1 1 0 0 0 .71-.29l4.24-4.24a1 1 0 0 0 0-1.42"
+                    />
                 </svg>
             </button>
+
         </div>
+
     </div>
+
 </section>
+
 {{-- END KOLEKSI --}}
 
 {{-- BANNER BEST SELLER --}}
@@ -109,48 +155,74 @@
 @endif
 {{-- END BANNER BEST SELLER --}}
 
-    {{-- BEST SELLERS --}}
-    <section id="best-seller" class="mt-8 w-[95%] md:w-[80%] mx-auto ">
-        <h1 class="font-cormorant text-center text-2xl mt-14 mb-10 md:text-3xl">Best Sellers</h1>
+{{-- BEST SELLERS --}}
 
-        @if($bestSellers->isEmpty())
-        <p class="text-center text-sm text-[#9d8f84]">Belum ada produk best seller.</p>
-        @else
+<section id="best-seller" class="mt-8 w-[95%] md:w-[98%] mx-auto">
+
+    <h1 class="font-cormorant text-center text-2xl mt-14 mb-10 md:text-3xl">
+        Best Sellers
+    </h1>
+
+    @if($bestSellers->isEmpty())
+
+        <p class="text-center text-sm text-[#9d8f84]">
+            Belum ada produk best seller.
+        </p>
+
+    @else
+
         <div class="relative px-2 md:px-6">
-            <div id="hs-carousel-best-seller" class="relative w-full flex items-center gap-x-2 md:gap-x-4"
-                data-hs-carousel='{"loadingClasses": "opacity-0","isDraggable": true, "slidesQty": {"xs": 1.5, "sm": 5}}'>
 
-                <button type="button"
-                    class="hs-carousel-prev hs-carousel-disabled:opacity-30 shrink-0 hidden md:flex items-center justify-center w-9 h-9 bg-[#e2cbb8] hover:brightness-95 rounded-full shadow-sm transition z-10">
+            <div id="hs-carousel-best-seller" class="relative w-full flex items-center gap-x-2 md:gap-x-4"
+                data-hs-carousel='{"loadingClasses":"opacity-0","isDraggable":true,"isAutoHeight":true,"slidesQty":{"xs":2,"sm":4,"md":3,"lg":6}}'>
+
+                {{-- PREVIOUS --}}
+                <button type="button" class="hs-carousel-prev hs-carousel-disabled:opacity-30 shrink-0 hidden md:flex items-center justify-center w-9 h-9 bg-[#e2cbb8] hover:brightness-95 rounded-full shadow-sm transition z-10" aria-label="Produk sebelumnya">
+
                     <svg xmlns="http://www.w3.org/2000/svg" width="1.5em" height="1.5em" viewBox="0 0 24 24">
-                        <path fill="white"
-                            d="m11.29 12l3.54-3.54a1 1 0 0 0 0-1.41a1 1 0 0 0-1.42 0l-4.24 4.24a1 1 0 0 0 0 1.42L13.41 17a1 1 0 0 0 .71.29a1 1 0 0 0 .71-.29a1 1 0 0 0 0-1.41Z" />
+                        <path fill="white" d="m11.29 12l3.54-3.54a1 1 0 0 0 0-1.41a1 1 0 0 0-1.42 0l-4.24 4.24a1 1 0 0 0 0 1.42L13.41 17a1 1 0 0 0 .71.29a1 1 0 0 0 .71-.29a1 1 0 0 0 0-1.41Z" />
                     </svg>
+
                 </button>
 
-                <div class="hs-carousel relative w-full min-h-72 overflow-hidden pb-14">
-                    <div
-                        class="hs-carousel-body flex flex-nowrap relative gap-x-3 transition-transform duration-700 opacity-0">
+                {{-- CAROUSEL VIEWPORT --}}
+                <div class="hs-carousel relative w-full overflow-hidden">
+
+                    <div class="hs-carousel-body flex flex-nowrap relative gap-x-3 transition-transform duration-700 opacity-0">
+
                         @foreach ($bestSellers as $product)
-                        <div class="hs-carousel-slide h-full">
-                            @include('components.carousel-card', ['product' => $product])
-                        </div>
+
+                            {{-- SLIDE --}}
+                            <div class="hs-carousel-slide h-full min-w-0">
+
+                                @include('components.carousel-card', ['product' => $product])
+
+                            </div>
+
                         @endforeach
+
                     </div>
+
                 </div>
 
-                <button type="button"
-                    class="hs-carousel-next hs-carousel-disabled:opacity-30 shrink-0 hidden md:flex items-center justify-center w-9 h-9 bg-[#e2cbb8] hover:brightness-95 rounded-full shadow-sm transition z-10">
+                {{-- NEXT --}}
+                <button type="button" class="hs-carousel-next hs-carousel-disabled:opacity-30 shrink-0 hidden md:flex items-center justify-center w-9 h-9 bg-[#e2cbb8] hover:brightness-95 rounded-full shadow-sm transition z-10" aria-label="Produk berikutnya">
+
                     <svg xmlns="http://www.w3.org/2000/svg" width="1.5em" height="1.5em" viewBox="0 0 24 24">
-                        <path fill="white"
-                            d="m14.83 11.29l-4.24-4.24a1 1 0 0 0-1.42 0a1 1 0 0 0 0 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41a1 1 0 0 0 .71.29a1 1 0 0 0 .71-.29l4.24-4.24a1 1 0 0 0 0-1.42" />
+                        <path fill="white" d="m14.83 11.29l-4.24-4.24a1 1 0 0 0-1.42 0a1 1 0 0 0 0 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41a1 1 0 0 0 .71.29a1 1 0 0 0 .71-.29l4.24-4.24a1 1 0 0 0 0-1.42" />
                     </svg>
+
                 </button>
+
             </div>
+
         </div>
-        @endif
-    </section>
-    {{-- END BEST SELLERS --}}
+
+    @endif
+
+</section>
+
+{{-- END BEST SELLERS --}}
 
 
     {{-- Kategori --}}
