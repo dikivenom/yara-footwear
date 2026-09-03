@@ -4,45 +4,61 @@ namespace App\Filament\Resources\Banners\Schemas;
 
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Toggle;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 
 class BannerForm
 {
     public static function configure(Schema $schema): Schema
     {
-         return $schema
-            ->components([
-                TextInput::make('title'),
+        return $schema->components([
+            Section::make('Gambar Banner')
+                ->description('Gambar Mobile dan Desktop wajib diisi keduanya.')
+                ->schema([
+                    FileUpload::make('image_mobile')
+                        ->label('Gambar Mobile')
+                        ->image()
+                        ->directory('banners/mobile')
+                        ->disk('public')
+                        ->required()
+                        ->imageEditor()
+                        ->imageEditorAspectRatios(['9:13'])
+                        ->imagePreviewHeight('250')
+                        ->hint('Rasio 9:13 — contoh: 900 × 1300 px'),
 
-                FileUpload::make('image_mobile')
-                  ->label('Gambar Mobile (900 × 1300 px | rasio 9:13)')
-                    ->image()
-                    ->disk('public')
-                    ->directory('banners')
-                    ->imageEditor()
-                    ->imageEditorAspectRatios(['9:13'])
-                    ->required(),
+                    FileUpload::make('image_desktop')
+                        ->label('Gambar Desktop')
+                        ->image()
+                        ->directory('banners/desktop')
+                        ->disk('public')
+                        ->required()
+                        ->imageEditor()
+                        ->imageEditorAspectRatios(['21:5'])
+                        ->imagePreviewHeight('150')
+                        ->hint('Rasio 21:5 — contoh: 2100 × 500 px'),
+                ])
+                ->columns(2)
+                ->columnSpanFull(),
 
-                FileUpload::make('image_desktop')
-               ->label('Gambar Desktop (2100 × 500 px | rasio 21:5)')
-                    ->image()
-                    ->disk('public')
-                    ->directory('banners')
-                    ->imageEditor()
-                    ->imageEditorAspectRatios(['21:5'])
-                    ->required(),
 
-                TextInput::make('link'),
-                TextInput::make('location')
-                    ->required()
-                    ->default('best_seller'),
-                Toggle::make('is_active')
-                    ->required(),
-                TextInput::make('sort_order')
-                    ->required()
-                    ->numeric()
-                    ->default(0),
-            ]);
+            Section::make('Link')
+                ->schema([
+                    TextInput::make('link')
+                        ->label('Link Tujuan')
+                        ->placeholder('https://... atau /produk')
+                        ->url()
+                        ->nullable(),
+                ]),
+
+            Section::make('Urutan')
+                ->schema([
+                    TextInput::make('sort_order')
+                        ->label('Urutan Tampilan')
+                        ->numeric()
+                        ->default(0)
+                        ->required()
+                        ->helperText('Angka lebih kecil tampil lebih dulu.'),
+                ]),
+        ]);
     }
 }

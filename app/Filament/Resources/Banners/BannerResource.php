@@ -18,8 +18,15 @@ class BannerResource extends Resource
 {
     protected static ?string $model = Banner::class;
 
+    protected static ?string $navigationLabel = 'Banner Homepage';
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
+    public static function getNavigationLabel(): string
+{
+    return 'Banners Homepage';
+}
+    
     public static function form(Schema $schema): Schema
     {
         return BannerForm::configure($schema);

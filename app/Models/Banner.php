@@ -3,21 +3,34 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class Banner extends Model
 {
-       protected $guarded = ['id'];
+    protected $guarded = ['id'];
 
-    public function getImageUrlAttribute(): string
+    public function getImageMobileUrlAttribute(): string
     {
-        if (!$this->image) return '';
+        return $this->resolveUrl($this->image_mobile);
+    }
 
-        if (Str::startsWith($this->image, ['http://', 'https://'])) {
-            return $this->image;
-        }
-        
-        return Storage::url($this->image);
+    public function getImageDesktopUrlAttribute(): string
+    {
+        return $this->resolveUrl($this->image_desktop);
+    }
+
+    protected function resolveUrl(?string $path): string
+    {
+        if (!$path) return '';
+
+        return Str::startsWith($path, ['http://', 'https://'])
+            ? $path
+            : Storage::url($path);
+    }
+
+    public function scopeHomepage($query)
+    {
+        return $query->orderBy('sort_order');
     }
 }

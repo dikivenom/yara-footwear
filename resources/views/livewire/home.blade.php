@@ -3,31 +3,30 @@
 <section class="bg-white">
 
 <!-- Carousel Homepage Banners -->
-<div id="hero-carousel" class="relative w-full" data-carousel="static">
+<div id="hero-carousel" class="relative w-full" data-carousel="slide">
     <!-- Carousel wrapper -->
     <div class="relative w-full overflow-hidden aspect-9/13 md:aspect-21/5">
 
         @forelse ($heroCarousels as $index => $carousel)
-        <div class="{{ $index === 0 ? '' : 'hidden' }} duration-700 ease-in-out"
-            data-carousel-item="{{ $index === 0 ? 'active' : '' }}">
+        <div class="{{ $index === 0 ? '' : 'hidden' }} duration-700 ease-in-out" data-carousel-item>
             @if ($carousel->link)
             <a href="{{ $carousel->link }}" class="block absolute inset-0">
                 {{-- Mobile --}}
-                <img src="{{ Storage::url($carousel->image_mobile) }}" alt="Banner"
+                <img src="{{ $carousel->image_mobile_url }}" alt="Banner"
                     class="md:hidden absolute block w-full h-full object-cover top-0 left-0">
                 {{-- Desktop --}}
-                <img src="{{ Storage::url($carousel->image_desktop) }}" alt="Banner"
+                <img src="{{ $carousel->image_desktop_url }}" alt="Banner"
                     class="hidden md:block absolute w-full h-full object-cover top-0 left-0">
             </a>
             @else
-            <img src="{{ Storage::url($carousel->image_mobile) }}" alt="Banner"
+            <img src="{{ $carousel->image_mobile_url }}" alt="Banner"
                 class="md:hidden absolute block w-full h-full object-cover top-0 left-0">
-            <img src="{{ Storage::url($carousel->image_desktop) }}" alt="Banner"
+            <img src="{{ $carousel->image_desktop_url }}" alt="Banner"
                 class="hidden md:block absolute w-full h-full object-cover top-0 left-0">
             @endif
         </div>
         @empty
-        <div class="duration-700 ease-in-out" data-carousel-item="active">
+        <div class="duration-700 ease-in-out" data-carousel-item>
             <img src="https://picsum.photos/900/1300" alt="Banner"
                 class="md:hidden absolute block w-full h-full object-cover top-0 left-0">
             <img src="https://picsum.photos/1200/300" alt="Banner"
@@ -36,9 +35,38 @@
         @endforelse
 
     </div>
-</div>
-<!-- END Homepage Banners -->
 
+    {{-- Slider indicators --}}
+    @if($heroCarousels->count() > 1)
+    <div class="absolute z-30 flex -translate-x-1/2 bottom-5 left-1/2 space-x-3 rtl:space-x-reverse">
+        @foreach ($heroCarousels as $index => $carousel)
+        <button type="button" class="w-3 h-3 rounded-full {{ $index === 0 ? 'bg-white' : 'bg-white/50' }}"
+            aria-current="{{ $index === 0 ? 'true' : 'false' }}"
+            aria-label="Slide {{ $index + 1 }}"
+            data-carousel-slide-to="{{ $index }}"></button>
+        @endforeach
+    </div>
+
+    {{-- Slider controls --}}
+    <button type="button" class="absolute top-0 start-0 z-30 flex items-center justify-center h-full px-4 cursor-pointer group focus:outline-none" data-carousel-prev>
+        <span class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-white/30 group-hover:bg-white/50 group-focus:ring-4 group-focus:ring-white group-focus:outline-none">
+            <svg class="w-5 h-5 text-white rtl:rotate-180" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24">
+                <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m15 19-7-7 7-7"/>
+            </svg>
+            <span class="sr-only">Previous</span>
+        </span>
+    </button>
+    <button type="button" class="absolute top-0 end-0 z-30 flex items-center justify-center h-full px-4 cursor-pointer group focus:outline-none" data-carousel-next>
+        <span class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-white/30 group-hover:bg-white/50 group-focus:ring-4 group-focus:ring-white group-focus:outline-none">
+            <svg class="w-5 h-5 text-white rtl:rotate-180" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24">
+                <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m9 5 7 7-7 7"/>
+            </svg>
+            <span class="sr-only">Next</span>
+        </span>
+    </button>
+    @endif
+</div>
+<!-- END Homepage Banners -->   
 
 
 {{-- KOLEKSI --}}
@@ -142,12 +170,15 @@
     <a href="{{ $bestSellerBanner->link }}" class="block">
     @endif
 
-<div class="w-full overflow-hidden rounded-xl shadow-sm aspect-3/1 lg:aspect-21/4">
-    <img
-        src="{{ $bestSellerBanner->image_url }}"
-        alt="{{ $bestSellerBanner->title ?? 'Banner' }}"
-        class="w-full h-full object-cover">
-</div>
+    <div class="grid grid-cols-2 gap-1 md:gap-2 overflow-hidden rounded-xl shadow-sm">
+        <div class="aspect-square overflow-hidden">
+            <img src="{{ $bestSellerBanner->image_left_url }}" alt="Banner Kiri" class="w-full h-full object-cover">
+        </div>
+        <div class="aspect-square overflow-hidden">
+            <img src="{{ $bestSellerBanner->image_right_url }}" alt="Banner Kanan" class="w-full h-full object-cover">
+        </div>
+    </div>
+
     @if($bestSellerBanner->link)
     </a>
     @endif
