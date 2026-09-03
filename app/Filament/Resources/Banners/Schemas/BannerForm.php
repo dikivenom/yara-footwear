@@ -50,13 +50,18 @@ class BannerForm
                         ->nullable(),
                 ]),
 
-            Section::make('Urutan')
+          Section::make('Urutan')
                 ->schema([
                     TextInput::make('sort_order')
                         ->label('Urutan Tampilan')
                         ->numeric()
-                        ->default(0)
+                        ->minValue(1)
+                        ->default(1)
                         ->required()
+                        ->unique(ignoreRecord: true)
+                        ->validationMessages([
+                            'unique' => 'Urutan :input sudah terisi.',
+                        ])
                         ->helperText('Angka lebih kecil tampil lebih dulu.'),
                 ]),
         ]);

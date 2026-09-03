@@ -20,7 +20,7 @@
                 </button>
                 <button
                     wire:click="$dispatch('show-register-modal', { redirectTo: '{{ route('account') }}' })"
-                    class="cursor-pointer flex-1 py-2.5 text-sm bg-[#c79375] text-white rounded-xl hover:bg-[#b57f62] transition">
+                    class="cursor-pointer flex-1 py-2.5 text-sm bg-[#353330] text-white rounded-xl hover:bg-[#504e4a] transition">
                     Daftar
                 </button>
             </div>
@@ -33,7 +33,7 @@
 
             {{-- User Info --}}
             <div class="px-6 py-4 border-b border-[#ece5df] flex items-center gap-3">
-                <div class="w-10 h-10 rounded-full bg-[#c79375] flex items-center justify-center text-white font-semibold">
+                <div class="w-10 h-10 rounded-full bg-[#353330] flex items-center justify-center text-white font-semibold">
                     {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
                 </div>
                 <div>

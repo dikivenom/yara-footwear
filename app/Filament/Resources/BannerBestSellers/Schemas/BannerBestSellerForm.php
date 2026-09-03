@@ -22,9 +22,9 @@ class BannerBestSellerForm
                         ->disk('public')
                         ->required()
                         ->imageEditor()
-                        ->imageEditorAspectRatios(['1:1'])
-                        ->imagePreviewHeight('200')
-                        ->hint('Rasio 1:1 — contoh: 800 × 800 px'),
+->imageEditorAspectRatios(['16:9'])
+->imagePreviewHeight('200')
+->hint('Rasio 16:9 — contoh: 800 × 450 px'),
 
                     FileUpload::make('image_right')
                         ->label('Gambar Kanan')
@@ -33,9 +33,9 @@ class BannerBestSellerForm
                         ->disk('public')
                         ->required()
                         ->imageEditor()
-                        ->imageEditorAspectRatios(['1:1'])
-                        ->imagePreviewHeight('200')
-                        ->hint('Rasio 1:1 — contoh: 800 × 800 px'),
+->imageEditorAspectRatios(['16:9'])
+->imagePreviewHeight('200')
+->hint('Rasio 16:9 — contoh: 800 × 450 px'),
                 ])
                 ->columns(2)
                 ->columnSpanFull(),
@@ -48,16 +48,6 @@ class BannerBestSellerForm
                         ->url()
                         ->nullable(),
                 ]),
-
-            Section::make('Urutan')
-                ->schema([
-                    TextInput::make('sort_order')
-                        ->label('Urutan Tampilan')
-                        ->numeric()
-                        ->default(0)
-                        ->required()
-                        ->helperText('Angka lebih kecil tampil lebih dulu.'),
-                ])
         ]);
     }
 }

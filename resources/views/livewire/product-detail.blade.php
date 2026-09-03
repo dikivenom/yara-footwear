@@ -95,7 +95,7 @@
                         @foreach ($sizes as $size)
                         @php $enabled = $this->isSizeAvailable($size->id); @endphp
                         <button type="button" wire:click="selectSize({{ $size->id }})" @disabled(! $enabled)
-                            class="cursor-pointer min-w-14 px-3 py-2 font-bold rounded-xl text-sm border transition {{ $selectedSizeId === $size->id ? 'bg-[#8a5c44] text-white' : 'bg-white text-[#4d3a2f] border-[#d9cbbf]' }} {{ ! $enabled ? 'opacity-40 cursor-not-allowed' : 'hover:border-[#2f241e]' }}">
+                            class="cursor-pointer min-w-14 px-3 py-2 font-bold rounded-xl text-sm border transition {{ $selectedSizeId === $size->id ? 'bg-[#353330] text-white' : 'bg-white text-[#4d3a2f] border-[#d9cbbf]' }} {{ ! $enabled ? 'opacity-40 cursor-not-allowed' : 'hover:border-[#2f241e]' }}">
                             {{ $size->size }}
                         </button>
                         @endforeach
@@ -126,12 +126,12 @@
 
                         @if($selectedColorId && $selectedSizeId && $this->currentStock() > 0)
                         <button type="button" wire:click="addToCart"
-                            class="w-full rounded-xl bg-[#c79375] py-3 text-sm font-medium text-white hover:bg-[#b57f62] transition cursor-pointer">
+                            class="w-full rounded-xl bg-[#353330] py-3 text-sm font-medium text-white hover:bg-[#4a4742] transition cursor-pointer">
                             Tambah Ke Keranjang
                         </button>
 
                         <button type="button" wire:click="buyNow"
-                            class="w-full rounded-xl bg-[#c79375] py-3 text-sm font-medium text-white hover:bg-[#b57f62] transition cursor-pointer">
+                            class="w-full rounded-xl bg-[#353330] py-3 text-sm font-medium text-white hover:bg-[#4a4742] transition cursor-pointer">
                             Beli Langsung
                         </button>
                         @error('buyNow')
@@ -163,7 +163,7 @@
                         <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
                         @enderror
                         <button type="button" wire:click="addToCart"
-                            class="flex-1 h-12 rounded-xl bg-[#c79375] text-sm font-medium text-white hover:bg-[#b57f62] transition cursor-pointer">
+                            class="flex-1 h-12 rounded-xl bg-[#353330] text-sm font-medium text-white hover:bg-[#4a4742] transition cursor-pointer">
                             + Keranjang
                         </button>
                         @else

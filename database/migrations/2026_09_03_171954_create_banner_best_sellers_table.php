@@ -16,7 +16,6 @@ return new class extends Migration
         $table->string('image_left');
         $table->string('image_right');
         $table->string('link')->nullable();
-        $table->unsignedInteger('sort_order')->default(0);
         $table->timestamps();
     });
 }

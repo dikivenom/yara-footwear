@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Models\Banner;
 use App\Models\BannerBestSeller;
+use App\Models\CollectionBanner;
 use App\Models\Category;
 use App\Models\Product;
 use Livewire\Attributes\Layout;
@@ -16,7 +17,8 @@ class Home extends Component
 {
     $heroCarousels = Banner::homepage()->get();
 
-    $bestSellerBanner = BannerBestSeller::active()->first();
+$bestSellerBanner = BannerBestSeller::first();
+    $collectionBanner = CollectionBanner::first();
 
 
     $bestSellers = Product::where('is_best_seller', true)
@@ -39,6 +41,7 @@ class Home extends Component
     return view('livewire.home')
         ->with([
             'heroCarousels'    => $heroCarousels,
+            'collectionBanner' => $collectionBanner,
             'bestSellers'      => $bestSellers,
             'bestSellerBanner' => $bestSellerBanner,
             'products'         => $products,

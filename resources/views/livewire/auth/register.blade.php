@@ -38,15 +38,15 @@
             @enderror
         </div>
         <button type="submit" wire:loading.attr="disabled"
-            class="cursor-pointer w-full py-3 bg-[#c79375] text-white rounded-xl text-sm font-medium hover:bg-[#b57f62] transition disabled:opacity-70">
+            class="cursor-pointer w-full py-3 bg-[#353330] text-white rounded-xl text-sm font-medium hover:bg-[#504e4a] transition disabled:opacity-70">
             <span wire:loading.remove wire:target="register">Buat Akun Baru</span>
             <span wire:loading wire:target="register">Memproses...</span>
         </button>
     </form>
 
-    <p class="text-center text-sm font-semibold text-[#9d8f84] mt-6">
+    <p class="text-center text-sm text-[#9d8f84] mt-6">
         Sudah punya akun?
-        <button wire:click="switchToLogin" class="cursor-pointer font-semibold text-[#c79375] hover:underline">
+        <button wire:click="switchToLogin" class="cursor-pointer text-[#353330] hover:underline">
             Masuk di sini
         </button>
     </p>

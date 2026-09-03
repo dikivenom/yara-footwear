@@ -7,7 +7,7 @@
     <div class="space-y-4">
         <div>
             <label class="block text-sm text-[#4d3a2f] mb-1.5">Email</label>
-            <input wire:model="email" type="email" placeholder="email@kamu.com"
+            <input wire:model="email" type="email" placeholder="emailkamu@gmail.com"
                 class="w-full px-4 py-3 border border-[#e5ddd6] rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#c79375]" />
             @error('email')
                 <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
@@ -22,7 +22,7 @@
             @enderror
         </div>
         <button wire:click="login" wire:loading.attr="disabled"
-            class="cursor-pointer w-full py-3 bg-[#c79375] text-white rounded-xl text-sm font-medium hover:bg-[#b57f62] transition disabled:opacity-70">
+            class="cursor-pointer w-full py-3 bg-[#353330] text-white rounded-xl text-sm font-medium hover:bg-[#504e4a] transition disabled:opacity-70">
             <span wire:loading.remove wire:target="login">Masuk</span>
             <span wire:loading wire:target="login">Memproses...</span>
         </button>
@@ -30,7 +30,7 @@
 
     <p class="text-center text-sm text-[#9d8f84] mt-6">
         Belum punya akun?
-        <button wire:click="switchToRegister" class="cursor-pointer text-[#c79375] hover:underline">
+        <button wire:click="switchToRegister" class="cursor-pointer text-[#353330] hover:underline">
             Daftar di sini
         </button>
     </p>

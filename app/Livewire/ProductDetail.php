@@ -172,76 +172,55 @@ class ProductDetail extends Component
         return Storage::url($path);
     }
 
-    public function buyNow(): void
-    {
-        if (!$this->selectedColorId || !$this->selectedSizeId) return;
-        if ($this->currentStock() <= 0) return;
+ public function buyNow(): void
+{
+    if (!$this->selectedColorId || !$this->selectedSizeId) return;
+    if ($this->currentStock() <= 0) return;
 
-        $variant = $this->product->productVariants
-            ->first(fn($v) => $v->color_id === $this->selectedColorId
-                && $v->size_id === $this->selectedSizeId);
+    $variant = $this->product->productVariants
+        ->first(fn($v) => $v->color_id === $this->selectedColorId
+            && $v->size_id === $this->selectedSizeId);
 
-        if (!$variant) return;
+    if (!$variant) return;
 
-        try {
-            if (auth()->check()) {
-                app(CartService::class)->addItem($variant->id, $this->quantity);
-                $this->dispatch('cart-updated');
-                $this->redirect(route('checkout'), navigate: true);
-            } else {
-                // Guest: simpan ke localStorage dulu
-                $item = app(CartService::class)->addItem($variant->id, $this->quantity);
-                $this->dispatch('add-to-local-cart', item: $item, quantity: $this->quantity);
-                $this->dispatch('cart-updated');
-
-                // Buka modal register/login
-               $this->dispatch('open-wishlist-modal', productId: 0, redirectTo: route('checkout'));
-            }
-        } catch (\Exception $e) {
-            \Log::error('BuyNow error', [
-                'message'    => $e->getMessage(),
-                'product_id' => $this->product->id,
-                'variant'    => $this->selectedColorId . '-' . $this->selectedSizeId,
-                'user'       => auth()->id(),
-            ]);
-
-            $this->addError('buyNow', $e->getMessage());
-        }
+    try {
+        app(CartService::class)->addItem($variant->id, $this->quantity);
+        $this->dispatch('cart-updated');
+        $this->redirect(route('checkout'), navigate: true);
+    } catch (\Exception $e) {
+        \Log::error('BuyNow error', [
+            'message'    => $e->getMessage(),
+            'product_id' => $this->product->id,
+            'variant'    => $this->selectedColorId . '-' . $this->selectedSizeId,
+            'user'       => auth()->id(),
+        ]);
+        $this->addError('buyNow', $e->getMessage());
     }
-
+}
     public function addToCart(): void
-    {
-        if (!$this->selectedColorId || !$this->selectedSizeId) return;
-        if ($this->currentStock() <= 0) return;
+{
+    if (!$this->selectedColorId || !$this->selectedSizeId) return;
+    if ($this->currentStock() <= 0) return;
 
-        $variant = $this->product->productVariants
-            ->first(fn($v) => $v->color_id === $this->selectedColorId
-                && $v->size_id === $this->selectedSizeId);
+    $variant = $this->product->productVariants
+        ->first(fn($v) => $v->color_id === $this->selectedColorId
+            && $v->size_id === $this->selectedSizeId);
 
-        if (!$variant) return;
+    if (!$variant) return;
 
-        try {
-            if (auth()->check()) {
-                app(CartService::class)->addItem($variant->id, $this->quantity);
-                $this->dispatch('cart-updated');
-            } else {
-                // Guest: kirim ke JS untuk disimpan di localStorage
-                $item = app(CartService::class)->addItem($variant->id, $this->quantity);
-                $this->dispatch('add-to-local-cart', item: $item, quantity: $this->quantity);
-                $this->dispatch('cart-updated');
-            }
-        } catch (\Exception $e) {
-            \Log::error('AddToCart error', [
-                'message'    => $e->getMessage(),
-                'product_id' => $this->product->id,
-                'variant'    => $this->selectedColorId . '-' . $this->selectedSizeId,
-                'user'       => auth()->id(),
-            ]);
-
-            $this->addError('addToCart', $e->getMessage());
-        }
+    try {
+        app(CartService::class)->addItem($variant->id, $this->quantity);
+        $this->dispatch('cart-updated');
+    } catch (\Exception $e) {
+        \Log::error('AddToCart error', [
+            'message'    => $e->getMessage(),
+            'product_id' => $this->product->id,
+            'variant'    => $this->selectedColorId . '-' . $this->selectedSizeId,
+            'user'       => auth()->id(),
+        ]);
+        $this->addError('addToCart', $e->getMessage());
     }
-
+}
     public function render()
     {
 

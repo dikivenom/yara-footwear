@@ -28,9 +28,6 @@ class BannerBestSellersTable
                     ->width(60)
                     ->height(60),
 
-                TextColumn::make('sort_order')
-                    ->label('Urutan')
-                    ->sortable(),
 
                 TextColumn::make('created_at')
                     ->label('Dibuat')

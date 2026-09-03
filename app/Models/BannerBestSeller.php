@@ -31,8 +31,4 @@ class BannerBestSeller extends Model
             : Storage::url($path);
     }
 
-    public function scopeActive($query)
-    {
-        return $query->orderBy('sort_order');
-    }
 }

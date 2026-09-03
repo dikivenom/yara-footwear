@@ -6,6 +6,7 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -19,22 +20,8 @@ class BannersTable
                 ImageColumn::make('image_desktop')
                     ->label('Preview')
                     ->disk('public')
-                    ->width(120)
+                    ->width(140)
                     ->height(40),
-
-                TextColumn::make('location')
-                    ->label('Posisi')
-                    ->badge()
-                    ->formatStateUsing(fn(string $state) => match ($state) {
-                        'homepage'    => 'Homepage',
-                        'best_seller' => 'Best Seller',
-                        default       => $state,
-                    })
-                    ->color(fn(string $state) => match ($state) {
-                        'homepage'    => 'info',
-                        'best_seller' => 'success',
-                        default       => 'gray',
-                    }),
 
                 TextColumn::make('sort_order')
                     ->label('Urutan')
@@ -48,7 +35,11 @@ class BannersTable
             ])
             ->defaultSort('sort_order')
             ->recordActions([
+                ViewAction::make()
+                    ->label('Review'),
+
                 EditAction::make(),
+
                 DeleteAction::make(),
             ])
             ->toolbarActions([
