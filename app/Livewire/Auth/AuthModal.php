@@ -7,30 +7,32 @@ use Livewire\Component;
 
 class AuthModal extends Component
 {
-    public bool   $showLogin    = false;
-    public bool   $showRegister = false;
-    public string $redirectTo   = '';
+    public bool $showLogin = false;
+
+    public bool $showRegister = false;
+
+    public string $redirectTo = '';
 
     #[On('show-login-modal')]
     public function openLogin(string $redirectTo = ''): void
     {
-        $this->redirectTo   = $redirectTo;
-        $this->showLogin    = true;
+        $this->redirectTo = $redirectTo;
+        $this->showLogin = true;
         $this->showRegister = false;
     }
 
     #[On('show-register-modal')]
     public function openRegister(string $redirectTo = ''): void
     {
-        $this->redirectTo   = $redirectTo;
+        $this->redirectTo = $redirectTo;
         $this->showRegister = true;
-        $this->showLogin    = false;
+        $this->showLogin = false;
     }
 
     #[On('switch-to-login')]
     public function switchToLogin(): void
     {
-        $this->showLogin    = true;
+        $this->showLogin = true;
         $this->showRegister = false;
     }
 
@@ -38,15 +40,26 @@ class AuthModal extends Component
     public function switchToRegister(): void
     {
         $this->showRegister = true;
-        $this->showLogin    = false;
+        $this->showLogin = false;
+    }
+
+    #[On('auth-login-success')]
+    public function handleLoginSuccess(string $redirectTo = ''): void
+    {
+        $this->showLogin = false;
+        $this->showRegister = false;
+
+        if ($redirectTo) {
+            $this->redirect($redirectTo, navigate: true);
+        }
     }
 
     #[On('close-auth-modal')]
     public function close(): void
     {
-        $this->showLogin    = false;
+        $this->showLogin = false;
         $this->showRegister = false;
-        $this->redirectTo   = '';
+        $this->redirectTo = '';
     }
 
     public function render()

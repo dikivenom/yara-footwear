@@ -19,9 +19,10 @@ return new class extends Migration
             $table->text('description');
             $table->unsignedBigInteger('price');
             $table->unsignedBigInteger('discount_price')->nullable();
+            $table->unsignedBigInteger('sale_price')->nullable();
             $table->string('thumbnail');
             $table->boolean('is_best_seller')->default(false);
-             $table->boolean('is_sale')->default(false);
+            $table->boolean('is_sale')->default(false);
             $table->softDeletes();
             $table->timestamps();
         });

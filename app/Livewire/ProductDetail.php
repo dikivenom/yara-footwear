@@ -7,8 +7,10 @@ use App\Services\CartService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Livewire\Attributes\Layout;
 use Livewire\Component;
 
+#[Layout('layouts.app')]
 class ProductDetail extends Component
 {
     public Product $product;
@@ -21,39 +23,65 @@ class ProductDetail extends Component
 
     public int $quantity = 1;
 
-    public function mount(Product $product): void
-    {
-        $this->product = $product->load([
-            'category:id,name',
-            'productImages:id,product_id,image',
-            'productVariants:id,product_id,color_id,size_id,stock',
-            'productVariants.color:id,name',
-            'productVariants.size:id,size',
-            'productColorImages:id,product_id,color_id,image',
-        ]);
+public function mount(Product $product): void
+{
+    $this->product = $product->load([
+        'category:id,name',
+        'productImages.color',
+        'productVariants.color',
+        'productVariants.size',
+    ]);
 
-        $gallery = $this->galleryImages();
+    $gallery = $this->galleryImages();
+    $this->selectedImage = $gallery->first() ?? '';
 
-        $this->selectedImage = $gallery->first() ?? '';
+    $firstInStockVariant = $this->product->productVariants->first(fn($variant) => $variant->stock > 0);
 
-        $firstInStockVariant = $this->product->productVariants->first(fn($variant) => $variant->stock > 0);
+    if ($firstInStockVariant) {
+        $this->selectedColorId = $firstInStockVariant->color_id;
 
-        if ($firstInStockVariant) {
-            $this->selectedColorId = $firstInStockVariant->color_id;
-            $this->selectedSizeId = $firstInStockVariant->size_id;
-        }
+        // Cari ukuran terkecil yang tersedia untuk warna ini
+        $smallestSizeVariant = $this->product->productVariants
+            ->where('color_id', $this->selectedColorId)
+            ->where('stock', '>', 0)
+            ->sortBy(fn($variant) => (float) $variant->size->size)
+            ->first();
+
+        $this->selectedSizeId = $smallestSizeVariant?->size_id;
     }
+}
 
-    public function setImage(string $image): void
-    {
-        $this->selectedImage = $image;
-    }
+protected function syncImageWithColor(): void
+{
+    if (!$this->selectedColorId) return;
 
-    public function selectColor(int $colorId): void
-    {
-        $this->selectedColorId = $colorId;
-        // Tidak ada auto-switch size — biarkan user lihat stok 0
+    $colorImage = $this->product->productImages
+        ->firstWhere('color_id', $this->selectedColorId);
+
+    if ($colorImage) {
+        $this->selectedImage = $this->toPublicImageUrl($colorImage->image);
     }
+}
+
+
+public function setImage(string $image): void
+{
+    $this->selectedImage = $image;
+
+    $matchedImage = $this->product->productImages->first(function ($item) use ($image) {
+        return $this->toPublicImageUrl($item->image) === $image;
+    });
+
+    if ($matchedImage && $matchedImage->color_id) {
+        $this->selectedColorId = $matchedImage->color_id;
+    }
+}
+
+public function selectColor(int $colorId): void
+{
+    $this->selectedColorId = $colorId;
+    $this->syncImageWithColor();
+}
 
     public function selectSize(int $sizeId): void
     {
@@ -142,23 +170,35 @@ class ProductDetail extends Component
             ->isNotEmpty();
     }
 
-    public function galleryImages(): Collection
-    {
-        $images = collect();
+public function galleryImages(): Collection
+{
+    $images = collect();
 
-        // Tambahkan product images dari repeater terlebih dahulu
-        foreach ($this->product->productImages as $item) {
-            $images->push($this->toPublicImageUrl($item->image));
-        }
-
-        // Tambahkan thumbnail di akhir
-        if ($this->product->thumbnail) {
-            $images->push($this->toPublicImageUrl($this->product->thumbnail));
-        }
-
-        return $images->filter()->unique()->values();
+    // 1. Thumbnail selalu di urutan pertama
+    if ($this->product->thumbnail) {
+        $images->push($this->toPublicImageUrl($this->product->thumbnail));
     }
 
+    // 2. Gambar umum (tidak ada warnanya)
+    $generalImages = $this->product->productImages
+        ->whereNull('color_id')
+        ->pluck('image');
+
+    foreach ($generalImages as $image) {
+        $images->push($this->toPublicImageUrl($image));
+    }
+
+    // 3. Gambar yang punya warna (urutan tetap sesuai database)
+    $colorImages = $this->product->productImages
+        ->whereNotNull('color_id')
+        ->pluck('image');
+
+    foreach ($colorImages as $image) {
+        $images->push($this->toPublicImageUrl($image));
+    }
+
+    return $images->filter()->unique()->values();
+}
     protected function toPublicImageUrl(?string $path): string
     {
         if (! $path) {
@@ -174,26 +214,52 @@ class ProductDetail extends Component
 
  public function buyNow(): void
 {
-    if (!$this->selectedColorId || !$this->selectedSizeId) return;
-    if ($this->currentStock() <= 0) return;
+    if (! $this->selectedColorId || ! $this->selectedSizeId) {
+        return;
+    }
+
+    if ($this->currentStock() <= 0) {
+        return;
+    }
 
     $variant = $this->product->productVariants
-        ->first(fn($v) => $v->color_id === $this->selectedColorId
-            && $v->size_id === $this->selectedSizeId);
+        ->first(fn ($v) =>
+            $v->color_id === $this->selectedColorId &&
+            $v->size_id === $this->selectedSizeId
+        );
 
-    if (!$variant) return;
+    if (! $variant) {
+        return;
+    }
 
     try {
-        app(CartService::class)->addItem($variant->id, $this->quantity);
-        $this->dispatch('cart-updated');
+        // Beli Langsung TIDAK masuk cart.
+        // Simpan sebagai item khusus checkout.
+        app(CartService::class)->setBuyNowItem(
+            $variant->id,
+            $this->quantity
+        );
+
+        if (! auth()->check()) {
+            $this->dispatch(
+                'show-login-modal',
+                redirectTo: route('checkout')
+            );
+
+            return;
+        }
+
         $this->redirect(route('checkout'), navigate: true);
+
     } catch (\Exception $e) {
+
         \Log::error('BuyNow error', [
-            'message'    => $e->getMessage(),
+            'message'   => $e->getMessage(),
             'product_id' => $this->product->id,
-            'variant'    => $this->selectedColorId . '-' . $this->selectedSizeId,
-            'user'       => auth()->id(),
+            'variant'   => $this->selectedColorId . '-' . $this->selectedSizeId,
+            'user'      => auth()->id(),
         ]);
+
         $this->addError('buyNow', $e->getMessage());
     }
 }
@@ -221,16 +287,18 @@ class ProductDetail extends Component
         $this->addError('addToCart', $e->getMessage());
     }
 }
-    public function render()
-    {
-
-
-        return view('livewire.product-detail')
-            ->with([
-                'galleryImages' => $this->galleryImages(),
-                'colors' => $this->product->productVariants->pluck('color')->filter()->unique('id')->values(),
-                'sizes' => $this->product->productVariants->pluck('size')->filter()->unique('id')->values(),
-            ])
-            ->layout('layouts.app');
-    }
+public function render()
+{
+    return view('livewire.product-detail')
+        ->with([
+            'galleryImages' => $this->galleryImages(),
+            'colors' => $this->product->productVariants->pluck('color')->filter()->unique('id')->values(),
+            'sizes' => $this->product->productVariants
+                ->pluck('size')
+                ->filter()
+                ->unique('id')
+                ->sortBy(fn($size) => (float) $size->size)
+                ->values(),
+        ]);
+}
 }

@@ -49,6 +49,7 @@ return new class extends Migration
 
             // order status
             $table->string('status')->default('pending');
+            $table->timestamp('expires_at')->nullable();
 
             $table->timestamps();
 

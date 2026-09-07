@@ -36,11 +36,11 @@ Route::get('/akun', Account::class)->name('account');
 Route::get('/keranjang', Cart::class)->name('cart');
 
 // Simpan guest cart ke session sementara (tidak butuh auth)
-Route::post('/cart/save-session', function (Request $request) {
-    $items = $request->input('items', []);
-    session(['pending_guest_cart' => $items]);
-    return response()->json(['status' => 'ok']);
-})->name('cart.save-session');
+// Route::post('/cart/save-session', function (Request $request) {
+//     $items = $request->input('items', []);
+//     session(['pending_guest_cart' => $items]);
+//     return response()->json(['status' => 'ok']);
+// })->name('cart.save-session');
 
 // Auth + customer only
 Route::middleware(['auth', 'customer'])->group(function () {
@@ -51,16 +51,10 @@ Route::middleware(['auth', 'customer'])->group(function () {
 
 });
 
-// Midtrans webhook — tanpa CSRF
-Route::post('/webhook/midtrans', function (Request $request) {
-    try {
-        app(MidtransService::class)->handleCallback($request->all());
-        return response()->json(['status' => 'ok']);
-    } catch (\Exception $e) {
-        return response()->json(['status' => 'error', 'message' => $e->getMessage()], 400);
-    }
-})->name('webhook.midtrans')->withoutMiddleware([VerifyCsrfToken::class]);
-
+// Midtrans webhook 
+Route::post('/midtrans/callback', [MidtransWebhookController::class, 'handle'])
+    ->withoutMiddleware([\App\Http\Middleware\VerifyCsrfToken::class])
+    ->name('midtrans.callback');
 
 Route::post('/logout', function () {
     Auth::logout();

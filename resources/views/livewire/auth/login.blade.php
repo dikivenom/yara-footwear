@@ -1,7 +1,18 @@
 <div>
     <div class="text-center mb-8">
         <img src="{{ asset('img/yara-icon.png') }}" class="h-10 mx-auto mb-3" alt="Yara Logo">
-        <h2 class="text-2xl font-cormorant font-semibold text-[#2b2019]">Login</h2>
+
+        @if (!str_contains($redirectTo, 'checkout'))
+            <h2 class="text-2xl font-cormorant font-semibold text-[#2b2019]">
+                Login
+            </h2>
+        @endif
+
+        @if (str_contains($redirectTo, 'checkout'))
+            <p class="text-sm font-poppins text-[#8a5c44] mt-4 font-medium">
+                Silakan login untuk melanjutkan pembelian
+            </p>
+        @endif
     </div>
 
     <div class="space-y-4">

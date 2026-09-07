@@ -26,7 +26,7 @@
             <div class="space-y-3">
                 <button
                     wire:click="$set('showWishlistModal', false); $dispatch('show-register-modal')"
-                    class="w-full py-3 bg-[#c79375] text-white rounded-xl text-sm font-medium hover:bg-[#b57f62] cursor-pointer transition">
+                    class="w-full py-3 bg-[#353330] text-white rounded-xl text-sm font-medium hover:bg-[#b57f62] cursor-pointer transition">
                     Buat Akun Baru
                 </button>
                 <button

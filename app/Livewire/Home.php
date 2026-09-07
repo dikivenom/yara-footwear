@@ -15,7 +15,7 @@ class Home extends Component
 {
   public function render()
 {
-    $heroCarousels = Banner::homepage()->get();
+    $homepageBanner = Banner::homepage()->get();
 
 $bestSellerBanner = BannerBestSeller::first();
     $collectionBanner = CollectionBanner::first();
@@ -40,7 +40,7 @@ $bestSellerBanner = BannerBestSeller::first();
 
     return view('livewire.home')
         ->with([
-            'heroCarousels'    => $heroCarousels,
+            'homepageBanner'   => $homepageBanner,
             'collectionBanner' => $collectionBanner,
             'bestSellers'      => $bestSellers,
             'bestSellerBanner' => $bestSellerBanner,

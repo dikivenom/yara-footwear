@@ -14,4 +14,9 @@ class Color extends Model
     {
         return $this->hasMany(ProductVariant::class);
     }
+
+        public function productImage () : HasMany
+    {
+        return $this->hasMany(ProductVariant::class);
+    }
 }

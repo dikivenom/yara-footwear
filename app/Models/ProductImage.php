@@ -13,4 +13,9 @@ class ProductImage extends Model
     {
         return $this->belongsTo(Product::Class);
     }
+
+    public function color(): BelongsTo
+    {
+        return $this->belongsTo(Color::class);
+    }
 }

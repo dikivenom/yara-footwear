@@ -16,6 +16,14 @@ class Cart extends Component
         $this->cart = $cart;
     }
 
+    public function goToCheckout()
+{
+    // Pastikan sesi Buy Now tidak "bocor" ke alur checkout dari Cart biasa.
+    app(CartService::class)->clearBuyNow();
+
+    return $this->redirect(route('checkout'), navigate: true);
+}
+
     public function updateQuantity(string|int $variantId, int $quantity): void
     {
         $this->cart->updateQuantity((int) $variantId, $quantity);

@@ -1,17 +1,25 @@
+<input type="checkbox" id="sidebar-toggle" class="hidden peer" />
+
 <nav class="sticky top-0 z-50 w-full bg-[#353330]">
     <div class="px-3 py-3 lg:px-5 lg:pl-3">
         <div class="flex items-center justify-between gap-3">
             <div class="flex items-center justify-start gap-2 rtl:justify-end">
-                <button data-drawer-target="top-bar-sidebar" data-drawer-toggle="top-bar-sidebar"
-                    aria-controls="top-bar-sidebar" type="button"
-                    class="cursor-pointer lg:hidden text-white/80 bg-transparent box-border border border-transparent hover:text-white font-medium leading-5 rounded-lg text-sm p-2 focus:outline-none transition-colors">
-                    <span class="sr-only">Open sidebar</span>
-                    <svg class="w-6 h-6" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24"
-                        height="24" fill="none" viewBox="0 0 24 24">
+                <label for="sidebar-toggle"
+                    class="cursor-pointer lg:hidden text-white/80 bg-transparent box-border border border-transparent hover:text-white font-medium leading-5 rounded-md text-sm p-2 focus:outline-none transition-colors">
+                    <span class="sr-only">Toggle sidebar</span>
+                    <svg class="w-6 h-6 [#sidebar-toggle:checked~nav_&]:hidden" aria-hidden="true"
+                        xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none"
+                        viewBox="0 0 24 24">
                         <path stroke="currentColor" stroke-linecap="round" stroke-width="2"
                             d="M5 7h14M5 12h14M5 17h10" />
                     </svg>
-                </button>
+                    <svg class="w-6 h-6 hidden [#sidebar-toggle:checked~nav_&]:block" aria-hidden="true"
+                        xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none"
+                        viewBox="0 0 24 24">
+                        <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M6 18 18 6m0 12L6 6" />
+                    </svg>
+                </label>
 
                 <a href="/" class="flex items-center ps-2.5">
                     <img src="{{ asset('img/yara-icon.png') }}" class="hidden sm:block h-6 me-3" alt="Yara Logo" />
@@ -20,10 +28,10 @@
                 </a>
             </div>
 
-            <ul class="font-cormorant hidden lg:flex items-center gap-8 text-white/80 font-medium">
+            <ul class="font-cormorant hidden text-lg lg:flex items-center gap-8 text-white/80 font-bold">
                 <li>
                     <a href="/"
-                        class="relative py-1.5 text-white/80 hover:text-white transition-colors after:absolute after:left-0 after:-bottom-0.5 after:h-px after:w-0 after:bg-[#c79375] after:transition-all hover:after:w-full">
+                        class="relative py-1.5 text-white/80 hover:text-white transition-colors after:absolute after:left-0 after:-bottom-0.5 after:h-px after:w-0 after:bg-[#EB94B7] after:transition-all hover:after:w-full">
                         Home
                     </a>
                 </li>
@@ -83,13 +91,13 @@
                 </li>
                 <li>
                     <a href="{{ route('products.index') }}"
-                        class="relative py-1.5 text-white/80 hover:text-white transition-colors after:absolute after:left-0 after:-bottom-0.5 after:h-px after:w-0 after:bg-[#c79375] after:transition-all hover:after:w-full">
+                        class="relative py-1.5 text-white/80 hover:text-white transition-colors after:absolute after:left-0 after:-bottom-0.5 after:h-px after:w-0 after:bg-[#EB94B7] after:transition-all hover:after:w-full">
                         Products
                     </a>
                 </li>
                 <li>
                     <a href="{{ route('sale') }}"
-                        class="relative py-1.5 text-white/80 hover:text-white transition-colors after:absolute after:left-0 after:-bottom-0.5 after:h-px after:w-0 after:bg-[#c79375] after:transition-all hover:after:w-full">
+                        class="relative py-1.5 text-white/80 hover:text-white transition-colors after:absolute after:left-0 after:-bottom-0.5 after:h-px after:w-0 after:bg-[#EB94B7] after:transition-all hover:after:w-full">
                         Sale
                     </a>
                 </li>
@@ -97,24 +105,22 @@
 
             <div class="flex items-center gap-1">
 
-                <form class="hidden md:block max-w-md">
-                    <label for="search" class="block mb-2.5 text-sm font-medium text-white sr-only">Search</label>
-                    <div class="relative">
-                        <div class="absolute inset-y-0 inset-s-0 flex items-center ps-3 pointer-events-none">
-                            <svg class="w-4 h-4 text-white/50" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"
-                                width="24" height="24" fill="none" viewBox="0 0 24 24">
-                                <path stroke="currentColor" stroke-linecap="round" stroke-width="2"
-                                    d="m21 21-3.5-3.5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z" />
-                            </svg>
-                        </div>
-                        <input type="search" id="search"
-                            class="block w-full p-2.5 ps-9 bg-white/10 border border-transparent text-white text-sm rounded-lg focus:ring-1 focus:ring-[#c79375] focus:border-[#c79375] focus:bg-white/15 transition-colors placeholder:text-white/50"
-                            placeholder="Search" />
-                    </div>
-                </form>
+                {{-- Desktop Search Trigger --}}
+                <button type="button" onclick="Livewire.dispatch('open-search-modal')"
+                    class="hidden md:flex items-center gap-2 px-3 py-2 lg:w-60 lg:px-4 bg-white/10 rounded-md text-white/50 hover:text-white/80 hover:bg-white/15 transition-colors text-sm">
 
-                <!-- Mobile Search Icon -->
-                <button type="button"
+                    <svg class="w-4 h-4 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24"
+                        height="24" fill="none" viewBox="0 0 24 24">
+                        <path stroke="currentColor" stroke-linecap="round" stroke-width="2"
+                            d="m21 21-3.5-3.5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z" />
+                    </svg>
+
+                    <span>Search</span>
+                </button>
+
+
+                {{-- Mobile Search Icon --}}
+                <button type="button" onclick="Livewire.dispatch('open-search-modal')"
                     class="cursor-pointer md:hidden text-white/80 bg-transparent box-border border border-transparent hover:text-white font-medium leading-5 rounded-lg text-sm p-2 focus:outline-none transition-colors">
                     <svg class="w-5 h-5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24"
                         height="24" fill="none" viewBox="0 0 24 24">
@@ -131,9 +137,16 @@
                     {{-- Sudah login: tampil dropdown --}}
                     <div class="relative">
                         <button type="button"
-                            class="cursor-pointer flex h-8 w-8 items-center justify-center text-white/80 hover:text-white transition-colors rounded-full"
+                            class="cursor-pointer flex h-7 w-7 items-center justify-center rounded-full text-white/80 hover:text-white transition-colors"
                             data-dropdown-toggle="dropdown-user">
-                            <i class="fa-solid fa-user fa-lg"></i>
+                            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path fill-rule="evenodd" clip-rule="evenodd"
+                                    d="M6 8C6 4.68629 8.68629 2 12 2C15.3137 2 18 4.68629 18 8C18 11.3137 15.3137 14 12 14C8.68629 14 6 11.3137 6 8Z"
+                                    fill="white" />
+                                <path fill-rule="evenodd" clip-rule="evenodd"
+                                    d="M5.43094 16.9025C7.05587 16.2213 9.2233 16 12 16C14.771 16 16.9351 16.2204 18.5586 16.8981C20.3012 17.6255 21.3708 18.8613 21.941 20.6587C22.1528 21.3267 21.6518 22 20.9592 22H3.03459C2.34482 22 1.84679 21.3297 2.0569 20.6654C2.62537 18.8681 3.69119 17.6318 5.43094 16.9025Z"
+                                    fill="white" />
+                            </svg>
                         </button>
                     </div>
                     <div class="z-50 hidden bg-white border border-[#ece5df] rounded-xl shadow-lg w-48"
@@ -156,6 +169,12 @@
                                 </a>
                             </li>
                             <li>
+                                <a href="{{ route('account', ['tab' => 'wishlist']) }}"
+                                    class="cursor-pointer block w-full px-3 py-2 rounded-lg hover:bg-[#faf6f2] hover:text-[#2b2019] transition-colors">
+                                    Wishlist
+                                </a>
+                            </li>
+                            <li>
                                 <form method="POST" action="{{ route('logout') }}" id="logout-form">
                                     @csrf
                                     <button type="submit"
@@ -169,8 +188,8 @@
                 @else
                     {{-- Belum login: langsung ke halaman account --}}
                     <a href="{{ route('account') }}"
-                        class="flex h-8 w-8 items-center justify-center text-white/80 hover:text-white transition-colors rounded-full">
-                        <i class="fa-solid fa-user fa-lg"></i>
+                        class="flex h-8 w-8 items-center justify-center rounded-full text-white/80 hover:text-white transition-colors">
+                        <img src="{{ asset('img/icon-user.png') }}" alt="Akun" class="w-6 h-6">
                     </a>
                 @endauth
             </div>

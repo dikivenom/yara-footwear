@@ -13,6 +13,10 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+
+        $this->call([
+        UserSeeder::class,
+    ]);
         
         // Sizes
         $sizes = ['35', '36', '37', '38', '39', '40', '41'];
@@ -56,7 +60,7 @@ class DatabaseSeeder extends Seeder
             [
                 'name' => 'Mules',
                 'slug' => 'mules',
-                'icon' => 'https://images.unsplash.com/photo-1572099519171-91b1e93b06d0?w=400&h=400&fit=crop',
+                'icon' => 'https://images.unsplash.com/photo-1560343090-f0409e92791a?w=600&h=750&fit=crop',
             ],
         ];
 
@@ -236,7 +240,7 @@ class DatabaseSeeder extends Seeder
                 'slug'           => 'lena-mules',
                 'description'    => '<p>Mules dengan upper bahan suede lembut. Tampilan premium dengan harga yang terjangkau.</p>',
                 'price'          => 185000,
-                'thumbnail'      => 'https://images.unsplash.com/photo-1548062328-c9eca51adf0f?w=600&h=750&fit=crop',
+                                 'thumbnail'      => 'https://images.unsplash.com/photo-1560343090-f0409e92791a?w=600&h=750&fit=crop',
                 'category_slug'  => 'mules',
                 'is_best_seller' => false,
                 'colors'         => ['Nude', 'Brown', 'Black'],
@@ -247,7 +251,7 @@ class DatabaseSeeder extends Seeder
                 'slug'           => 'tora-heeled-mules',
                 'description'    => '<p>Heeled mules dengan tinggi 4cm. Perpaduan sempurna antara kenyamanan mules dan elegan heels.</p>',
                 'price'          => 215000,
-                'thumbnail'      => 'https://images.unsplash.com/photo-1543163521-1bf539c55dd2?w=600&h=750&fit=crop',
+                 'thumbnail'      => 'https://images.unsplash.com/photo-1560343090-f0409e92791a?w=600&h=750&fit=crop',
                 'category_slug'  => 'mules',
                 'is_best_seller' => true,
                 'colors'         => ['Beige', 'Black', 'Camel'],
