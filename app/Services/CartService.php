@@ -21,91 +21,176 @@ class CartService
         ]);
     }
 
-
-public function setBuyNowItem(int $variantId, int $quantity = 1): void
-{
-    $variant = ProductVariant::with([
-        'product',
-        'product.productImages',
-        'color',
-        'size',
-    ])->findOrFail($variantId);
-
-    if ($variant->stock <= 0) {
-        throw new \Exception('Stok produk habis.');
-    }
-
-    $quantity = max(1, min($quantity, min($variant->stock, 99)));
-
-    session([
-        'buy_now' => [
-            'variant_id'   => $variant->id,
-            'product_id'   => $variant->product_id,
-            'product_name' => $variant->product->name,
-            'product_slug' => $variant->product->slug ?? $variant->product->id,
-            'thumbnail'    => $this->resolveVariantImage($variant),
-            'price'        => $variant->product->price,
-            'sale_price'   => $variant->product->sale_price,
-            'is_sale'      => $variant->product->is_sale,
-            'color'        => $variant->color->name ?? '-',
-            'size'         => $variant->size->size ?? '-',
-            'stock'        => $variant->stock,
-            'quantity'     => $quantity,
-            'set_at'       => now()->toDateTimeString(),
-        ],
-    ]);
-}
-
-public function getBuyNowItem(): ?array
-{
-    $item = session('buy_now');
-
-    if (!$item) {
-        return null;
-    }
-
-    // Anggap kadaluarsa setelah 15 menit — konsisten dengan reservasi order.
-    if (isset($item['set_at']) && now()->diffInMinutes($item['set_at']) > 15) {
-        session()->forget('buy_now');
-        return null;
-    }
-
-    return $item;
-}
-
-public function clearBuyNow(): void
-{
-    session()->forget('buy_now');
-}
     /**
-     * Tambah item ke cart (database untuk user login, session untuk guest).
+     * Set item untuk fitur Buy Now.
      */
-public function addItem(int $variantId, int $quantity = 1): void
-{
-    $variant = ProductVariant::with([
-        'product',
-        'product.productImages',
-        'color',
-        'size',
-    ])->findOrFail($variantId);
+    public function setBuyNowItem(int $variantId, int $quantity = 1): void
+    {
+        $variant = ProductVariant::with([
+            'product',
+            'product.productImages',
+            'color',
+            'size',
+        ])->findOrFail($variantId);
 
-    if ($variant->stock <= 0) {
-        throw new \Exception('Stok produk habis.');
-    }
+        if ($variant->stock <= 0) {
+            throw new \Exception('Stok produk habis.');
+        }
 
-    $colorImage = $variant->product->productImages
-        ->firstWhere('color_id', $variant->color_id);
+        $quantity = max(1, min($quantity, min($variant->stock, 99)));
 
-    if (auth()->check()) {
-        $cart = $this->getUserCart();
-
-        $cartItem = CartItem::firstOrNew([
-            'cart_id' => $cart->id,
-            'product_variant_id' => $variantId,
+        session([
+            'buy_now' => [
+                'variant_id'   => $variant->id,
+                'product_id'   => $variant->product_id,
+                'product_name' => $variant->product->name,
+                'product_slug' => $variant->product->slug ?? $variant->product->id,
+                'thumbnail'    => $this->resolveVariantImage($variant),
+                'price'        => $variant->product->price,
+                'sale_price'   => $variant->product->sale_price,
+                'is_sale'      => $variant->product->is_sale,
+                'color'        => $variant->color->name ?? '-',
+                'size'         => $variant->size->size ?? '-',
+                'stock'        => $variant->stock,
+                'quantity'     => $quantity,
+                'set_at'       => now()->toDateTimeString(),
+            ],
         ]);
 
-        $currentQuantity = $cartItem->exists ? $cartItem->quantity : 0;
+        // Tandai bahwa checkout berasal dari Buy Now.
+        $this->startBuyNowCheckout();
+    }
 
+    /**
+     * Ambil item Buy Now.
+     */
+    public function getBuyNowItem(): ?array
+    {
+        $item = session('buy_now');
+
+        if (!$item) {
+            return null;
+        }
+
+        // Anggap kadaluarsa setelah 15 menit.
+        if (
+            isset($item['set_at']) &&
+            now()->diffInMinutes($item['set_at']) > 15
+        ) {
+            session()->forget('buy_now');
+
+            // Jangan biarkan mode Buy Now tertinggal.
+            if ($this->getCheckoutMode() === 'buy_now') {
+                $this->startCartCheckout();
+            }
+
+            return null;
+        }
+
+        return $item;
+    }
+
+    /**
+     * Hapus item Buy Now dari session.
+     */
+    public function clearBuyNow(): void
+    {
+        session()->forget('buy_now');
+    }
+
+    /**
+     * Tandai checkout berasal dari Cart.
+     */
+    public function startCartCheckout(): void
+    {
+        session([
+            'checkout_mode' => 'cart',
+        ]);
+    }
+
+    /**
+     * Tandai checkout berasal dari Buy Now.
+     */
+    public function startBuyNowCheckout(): void
+    {
+        session([
+            'checkout_mode' => 'buy_now',
+        ]);
+    }
+
+    /**
+     * Ambil mode checkout saat ini.
+     *
+     * Nilai:
+     * - cart
+     * - buy_now
+     */
+    public function getCheckoutMode(): string
+    {
+        return session('checkout_mode', 'cart');
+    }
+
+    /**
+     * Tambah item ke cart.
+     * Database untuk user login, session untuk guest.
+     */
+    public function addItem(int $variantId, int $quantity = 1): void
+    {
+        $variant = ProductVariant::with([
+            'product',
+            'product.productImages',
+            'color',
+            'size',
+        ])->findOrFail($variantId);
+
+        if ($variant->stock <= 0) {
+            throw new \Exception('Stok produk habis.');
+        }
+
+        $colorImage = $variant->product->productImages
+            ->firstWhere('color_id', $variant->color_id);
+
+        if (auth()->check()) {
+            $cart = $this->getUserCart();
+
+            $cartItem = CartItem::firstOrNew([
+                'cart_id' => $cart->id,
+                'product_variant_id' => $variantId,
+            ]);
+
+            $currentQuantity = $cartItem->exists
+                ? $cartItem->quantity
+                : 0;
+
+            $maxAllowed = min($variant->stock, 99);
+            $requestedTotal = $currentQuantity + $quantity;
+
+            if ($requestedTotal > $maxAllowed) {
+                $remaining = $maxAllowed - $currentQuantity;
+
+                if ($remaining <= 0) {
+                    throw new \Exception(
+                        "Kamu sudah mencapai batas stok tersedia ({$maxAllowed}) untuk varian ini."
+                    );
+                }
+
+                throw new \Exception(
+                    "Stok tersisa {$remaining}. Kamu sudah punya {$currentQuantity} di keranjang."
+                );
+            }
+
+            $cartItem->quantity = $requestedTotal;
+            $cartItem->save();
+
+            return;
+        }
+
+        // Guest → Session
+        $cart = session($this->sessionKey, []);
+
+        $key = 'variant_' . $variantId;
+
+        $currentQuantity = $cart[$key]['quantity'] ?? 0;
         $maxAllowed = min($variant->stock, 99);
         $requestedTotal = $currentQuantity + $quantity;
 
@@ -113,64 +198,51 @@ public function addItem(int $variantId, int $quantity = 1): void
             $remaining = $maxAllowed - $currentQuantity;
 
             if ($remaining <= 0) {
-                throw new \Exception("Kamu sudah mencapai batas stok tersedia ({$maxAllowed}) untuk varian ini.");
+                throw new \Exception(
+                    "Kamu sudah mencapai batas stok tersedia ({$maxAllowed}) untuk varian ini."
+                );
             }
 
-            throw new \Exception("Stok tersisa {$remaining}. Kamu sudah punya {$currentQuantity} di keranjang.");
+            throw new \Exception(
+                "Stok tersisa {$remaining}. Kamu sudah punya {$currentQuantity} di keranjang."
+            );
         }
 
-        $cartItem->quantity = $requestedTotal;
-        $cartItem->save();
-
-        return;
-    }
-
-    // Guest → Session
-    $cart = session($this->sessionKey, []);
-
-    $key = 'variant_' . $variantId;
-
-    $currentQuantity = $cart[$key]['quantity'] ?? 0;
-    $maxAllowed = min($variant->stock, 99);
-    $requestedTotal = $currentQuantity + $quantity;
-
-    if ($requestedTotal > $maxAllowed) {
-        $remaining = $maxAllowed - $currentQuantity;
-
-        if ($remaining <= 0) {
-            throw new \Exception("Kamu sudah mencapai batas stok tersedia ({$maxAllowed}) untuk varian ini.");
+        if (isset($cart[$key])) {
+            $cart[$key]['quantity'] = $requestedTotal;
+        } else {
+            $cart[$key] = [
+                'variant_id'   => $variantId,
+                'product_id'   => $variant->product_id,
+                'product_name' => $variant->product->name,
+                'product_slug' => $variant->product->slug ?? $variant->product->id,
+                'thumbnail'    => $colorImage?->image
+                    ?? $variant->product->thumbnail
+                    ?? '',
+                'price'        => $variant->product->price,
+                'sale_price'   => $variant->product->sale_price,
+                'is_sale'      => $variant->product->is_sale,
+                'color'        => $variant->color->name ?? '-',
+                'size'         => $variant->size->size ?? '-',
+                'stock'        => $variant->stock,
+                'quantity'     => $requestedTotal,
+            ];
         }
 
-        throw new \Exception("Stok tersisa {$remaining}. Kamu sudah punya {$currentQuantity} di keranjang.");
+        session([
+            $this->sessionKey => $cart,
+        ]);
     }
 
-    if (isset($cart[$key])) {
-        $cart[$key]['quantity'] = $requestedTotal;
-    } else {
-        $cart[$key] = [
-            'variant_id' => $variantId,
-            'product_id' => $variant->product_id,
-            'product_name' => $variant->product->name,
-            'product_slug' => $variant->product->slug ?? $variant->product->id,
-            'thumbnail' => $colorImage?->image ?? $variant->product->thumbnail ?? '',
-            'price' => $variant->product->price,
-            'sale_price' => $variant->product->sale_price,
-            'is_sale' => $variant->product->is_sale,
-            'color' => $variant->color->name ?? '-',
-            'size' => $variant->size->size ?? '-',
-            'stock' => $variant->stock,
-            'quantity' => $requestedTotal,
-        ];
-    }
-
-    session([$this->sessionKey => $cart]);
-}
-
-
-    protected function addItemToSession(ProductVariant $variant, int $quantity): void
-    {
+    /**
+     * Tambah item ke session.
+     */
+    protected function addItemToSession(
+        ProductVariant $variant,
+        int $quantity
+    ): void {
         $cart = session($this->sessionKey, []);
-        $key  = 'variant_' . $variant->id;
+        $key = 'variant_' . $variant->id;
 
         if (isset($cart[$key])) {
             $cart[$key]['quantity'] = min(
@@ -185,42 +257,65 @@ public function addItem(int $variantId, int $quantity = 1): void
                 'product_slug' => $variant->product->slug ?? $variant->product->id,
                 'thumbnail'    => $this->resolveVariantImage($variant),
                 'price'        => $variant->product->price,
+                'sale_price'   => $variant->product->sale_price,
+                'is_sale'      => $variant->product->is_sale,
                 'color'        => $variant->color->name ?? '-',
                 'size'         => $variant->size->size ?? '-',
                 'stock'        => $variant->stock,
-                'quantity'     => min($quantity, min($variant->stock, 99)),
+                'quantity'     => min(
+                    $quantity,
+                    min($variant->stock, 99)
+                ),
             ];
         }
 
-        session([$this->sessionKey => $cart]);
+        session([
+            $this->sessionKey => $cart,
+        ]);
     }
 
     /**
-     * Cari gambar sesuai warna variant, fallback ke thumbnail produk.
+     * Cari gambar sesuai warna variant.
+     * Fallback ke thumbnail produk.
      */
     protected function resolveVariantImage(ProductVariant $variant): string
     {
         $colorImage = $variant->product->productImages
             ->firstWhere('color_id', $variant->color_id);
 
-        return $colorImage->image ?? ($variant->product->thumbnail ?? '');
+        return $colorImage->image
+            ?? ($variant->product->thumbnail ?? '');
     }
 
     /**
      * Update quantity item di cart.
      */
-    public function updateQuantity(int $variantId, int $quantity): void
-    {
+    public function updateQuantity(
+        int $variantId,
+        int $quantity
+    ): void {
         if (auth()->check()) {
-            $this->updateQuantityInDatabase($variantId, $quantity);
+            $this->updateQuantityInDatabase(
+                $variantId,
+                $quantity
+            );
+
             return;
         }
 
-        $this->updateQuantityInSession($variantId, $quantity);
+        $this->updateQuantityInSession(
+            $variantId,
+            $quantity
+        );
     }
 
-    protected function updateQuantityInDatabase(int $variantId, int $quantity): void
-    {
+    /**
+     * Update quantity cart database.
+     */
+    protected function updateQuantityInDatabase(
+        int $variantId,
+        int $quantity
+    ): void {
         $cart = $this->getUserCart();
 
         $item = CartItem::where('cart_id', $cart->id)
@@ -233,6 +328,7 @@ public function addItem(int $variantId, int $quantity = 1): void
 
         if ($quantity <= 0) {
             $item->delete();
+
             return;
         }
 
@@ -243,22 +339,36 @@ public function addItem(int $variantId, int $quantity = 1): void
         }
 
         $item->update([
-            'quantity' => min($quantity, min($variant->stock, 99)),
+            'quantity' => min(
+                $quantity,
+                min($variant->stock, 99)
+            ),
         ]);
     }
 
-    protected function updateQuantityInSession(int $variantId, int $quantity): void
-    {
+    /**
+     * Update quantity cart session.
+     */
+    protected function updateQuantityInSession(
+        int $variantId,
+        int $quantity
+    ): void {
         $cart = session($this->sessionKey, []);
-        $key  = 'variant_' . $variantId;
+
+        $key = 'variant_' . $variantId;
 
         if ($quantity <= 0) {
             unset($cart[$key]);
         } elseif (isset($cart[$key])) {
-            $cart[$key]['quantity'] = min($quantity, min($cart[$key]['stock'], 99));
+            $cart[$key]['quantity'] = min(
+                $quantity,
+                min($cart[$key]['stock'], 99)
+            );
         }
 
-        session([$this->sessionKey => $cart]);
+        session([
+            $this->sessionKey => $cart,
+        ]);
     }
 
     /**
@@ -277,40 +387,51 @@ public function addItem(int $variantId, int $quantity = 1): void
         }
 
         $cart = session($this->sessionKey, []);
+
         unset($cart['variant_' . $variantId]);
-        session([$this->sessionKey => $cart]);
+
+        session([
+            $this->sessionKey => $cart,
+        ]);
     }
 
     /**
      * Ambil semua item di cart.
      */
     public function getItems(): Collection
-{
-    if (auth()->check()) {
+    {
+        if (auth()->check()) {
+            $cart = $this->getUserCart();
 
-        $cart = $this->getUserCart();
+            return $cart->items()
+                ->with([
+                    'productVariant.product.productImages',
+                    'productVariant.color',
+                    'productVariant.size',
+                ])
+                ->get();
+        }
 
-        return $cart->items()
-            ->with([
-                'productVariant.product.productImages',
-                'productVariant.color',
-                'productVariant.size',
-            ])
-            ->get();
+        return collect(
+            session($this->sessionKey, [])
+        )->values();
     }
 
-    return collect(session($this->sessionKey, []))->values();
-}
     /**
-     * Hitung total jumlah item (untuk badge cart counter).
+     * Hitung total jumlah item.
+     * Untuk badge cart counter.
      */
     public function getCount(): int
     {
         if (auth()->check()) {
-            return (int) $this->getUserCart()->items()->sum('quantity');
+            return (int) $this->getUserCart()
+                ->items()
+                ->sum('quantity');
         }
 
-        return (int) collect(session($this->sessionKey, []))->sum('quantity');
+        return (int) collect(
+            session($this->sessionKey, [])
+        )->sum('quantity');
     }
 
     /**
@@ -323,11 +444,19 @@ public function addItem(int $variantId, int $quantity = 1): void
                 ->items()
                 ->with('productVariant.product')
                 ->get()
-                ->sum(fn ($item) => $item->productVariant->product->price * $item->quantity);
+                ->sum(
+                    fn ($item) =>
+                        $item->productVariant->product->price
+                        * $item->quantity
+                );
         }
 
-        return (int) collect(session($this->sessionKey, []))
-            ->sum(fn ($item) => $item['price'] * $item['quantity']);
+        return (int) collect(
+            session($this->sessionKey, [])
+        )->sum(
+            fn ($item) =>
+                $item['price'] * $item['quantity']
+        );
     }
 
     /**
@@ -336,7 +465,10 @@ public function addItem(int $variantId, int $quantity = 1): void
     public function clear(): void
     {
         if (auth()->check()) {
-            $this->getUserCart()->items()->delete();
+            $this->getUserCart()
+                ->items()
+                ->delete();
+
             return;
         }
 
@@ -344,7 +476,8 @@ public function addItem(int $variantId, int $quantity = 1): void
     }
 
     /**
-     * Pindahkan cart guest dari session ke database setelah user login.
+     * Pindahkan cart guest dari session ke database
+     * setelah user login.
      */
     public function mergeSessionCartToDatabase(): void
     {
@@ -352,7 +485,10 @@ public function addItem(int $variantId, int $quantity = 1): void
             return;
         }
 
-        $sessionCart = session($this->sessionKey, []);
+        $sessionCart = session(
+            $this->sessionKey,
+            []
+        );
 
         if (empty($sessionCart)) {
             return;
@@ -361,18 +497,22 @@ public function addItem(int $variantId, int $quantity = 1): void
         $cart = $this->getUserCart();
 
         foreach ($sessionCart as $item) {
-            $variant = ProductVariant::find($item['variant_id']);
+            $variant = ProductVariant::find(
+                $item['variant_id']
+            );
 
             if (!$variant || $variant->stock <= 0) {
                 continue;
             }
 
             $cartItem = CartItem::firstOrNew([
-                'cart_id'            => $cart->id,
+                'cart_id' => $cart->id,
                 'product_variant_id' => $variant->id,
             ]);
 
-            $currentQuantity = $cartItem->exists ? $cartItem->quantity : 0;
+            $currentQuantity = $cartItem->exists
+                ? $cartItem->quantity
+                : 0;
 
             $cartItem->quantity = min(
                 $currentQuantity + $item['quantity'],

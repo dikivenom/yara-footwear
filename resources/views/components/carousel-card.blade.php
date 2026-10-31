@@ -35,7 +35,7 @@
                 </h3>
 
                 @if ($product->is_sale && $product->sale_price)
-                    <p class="text-xs font-poppins text-gray-400 line-through">
+                    <p class="text-xs font-medium font-poppins text-gray-400 line-through">
                         Rp {{ number_format((int) $product->price, 0, ',', '.') }}
                     </p>
                     <p class="text-sm font-poppins text-gray-900 font-semibold">

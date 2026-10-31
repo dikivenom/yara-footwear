@@ -4,8 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration
-{
+return new class extends Migration {
     /**
      * Run the migrations.
      */
@@ -16,25 +15,30 @@ return new class extends Migration
 
             $table->string('code')->unique();
 
-            // tipe diskon
-            $table->enum('discount_type', ['fixed', 'percentage']);
+            // Target diskon
+            $table->enum('discount_target', ['product', 'shipping', 'both'])->default('product');
 
-            // nilai diskon
-            $table->unsignedBigInteger('discount_value');
+            // Diskon produk
+            $table->enum('product_discount_type', ['fixed', 'percentage'])->nullable();
 
-            // batas penggunaan
+            $table->decimal('product_discount_value', 15, 2)->nullable();
+
+            // Diskon ongkir
+            $table->enum('shipping_discount_type', ['fixed', 'percentage', 'free'])->nullable();
+
+            $table->decimal('shipping_discount_value', 15, 2)->nullable();
+            $table->unsignedBigInteger('max_shipping_discount')->nullable();
+
+            // Batas penggunaan
             $table->unsignedInteger('max_usage')->nullable();
             $table->unsignedInteger('used_count')->default(0);
 
-            // minimal belanja
+            // Minimal belanja
             $table->unsignedBigInteger('min_order')->default(0);
 
-            // masa berlaku
+            // Masa berlaku
             $table->timestamp('start_date')->nullable();
             $table->timestamp('end_date')->nullable();
-
-            // status
-            $table->boolean('is_active')->default(true);
 
             $table->timestamps();
         });

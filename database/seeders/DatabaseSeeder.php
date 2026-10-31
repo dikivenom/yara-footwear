@@ -17,6 +17,10 @@ class DatabaseSeeder extends Seeder
         $this->call([
         UserSeeder::class,
     ]);
+
+    $this->call([
+    OrderSeeder::class,
+]);
         
         // Sizes
         $sizes = ['35', '36', '37', '38', '39', '40', '41'];

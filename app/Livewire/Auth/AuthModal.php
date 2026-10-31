@@ -50,7 +50,7 @@ class AuthModal extends Component
         $this->showRegister = false;
 
         if ($redirectTo) {
-            $this->redirect($redirectTo, navigate: true);
+            $this->redirect($redirectTo, navigate: false);
         }
     }
 

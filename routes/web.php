@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\MidtransWebhookController;
 use App\Livewire\Account;
 use App\Livewire\Cart;
 use App\Livewire\CategoryDetail;
@@ -10,10 +11,10 @@ use App\Livewire\OrderDetail;
 use App\Livewire\ProductDetail;
 use App\Livewire\ProductList;
 use App\Livewire\Sale;
-use App\Services\CartService;
-use App\Services\MidtransService;
-use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
-use Illuminate\Http\Request;
+// use App\Services\CartService;
+// use App\Services\MidtransService;
+// use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
+// use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -35,12 +36,6 @@ Route::get('/sale', Sale::class)->name('sale');
 Route::get('/akun', Account::class)->name('account');
 Route::get('/keranjang', Cart::class)->name('cart');
 
-// Simpan guest cart ke session sementara (tidak butuh auth)
-// Route::post('/cart/save-session', function (Request $request) {
-//     $items = $request->input('items', []);
-//     session(['pending_guest_cart' => $items]);
-//     return response()->json(['status' => 'ok']);
-// })->name('cart.save-session');
 
 // Auth + customer only
 Route::middleware(['auth', 'customer'])->group(function () {

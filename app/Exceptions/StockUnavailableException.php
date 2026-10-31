@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Services;
+namespace App\Exceptions;
 
 class StockUnavailableException extends \Exception
 {

@@ -263,7 +263,7 @@ public function galleryImages(): Collection
         $this->addError('buyNow', $e->getMessage());
     }
 }
-    public function addToCart(): void
+  public function addToCart(): void
 {
     if (!$this->selectedColorId || !$this->selectedSizeId) return;
     if ($this->currentStock() <= 0) return;
@@ -275,6 +275,11 @@ public function galleryImages(): Collection
     if (!$variant) return;
 
     try {
+        // Tandai bahwa aksi terakhir user adalah "Tambah ke Keranjang",
+        // supaya checkout_mode selalu mencerminkan aksi terakhir,
+        // bukan cuma di-reset di titik tertentu saja (misal goToCheckout()).
+        app(CartService::class)->startCartCheckout();
+
         app(CartService::class)->addItem($variant->id, $this->quantity);
         $this->dispatch('cart-updated');
     } catch (\Exception $e) {

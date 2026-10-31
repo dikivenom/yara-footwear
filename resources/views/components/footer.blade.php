@@ -33,16 +33,16 @@
                 <h4 class="font-semibold text-sm tracking-wider text-white mb-4">BELI DI MARKETPLACE</h4>
                 <ul class="space-y-3 text-sm text-white/70">
                     <li class="flex items-center gap-2">
-                        <img src="img/logo-shopee.svg" class="w-5 h-5" alt="Shopee">
+                        <img src="{{ asset('img/logo-shopee.svg') }}" class="w-5 h-5" alt="Shopee">
 
                         <a href="#" class="hover:text-white transition-colors">Shopee</a>
                     </li>
                     <li class="flex items-center gap-2">
-                        <img src="img/logo-tokopedia.svg" class="w-5 h-5" alt="Tokopedia">
+                        <img src="{{ asset('img/logo-tokopedia.svg') }}" class="w-5 h-5" alt="Tokopedia">
                         <a href="#" class="hover:text-white transition-colors">Tokopedia</a>
                     </li>
                     <li class="flex items-center gap-2">
-                        <img src="img/logo-tiktok.svg" class="w-5 h-5" alt="Tiktok">
+                        <img src="{{ asset('img/logo-tiktok.svg') }}" class="w-5 h-5" alt="Tiktok">
                         <a href="#" class="hover:text-white transition-colors">TikTok Shop</a>
                     </li>
                 </ul>
@@ -58,16 +58,16 @@
                         </a> --}}
                     <a href="#"
                         class="w-11 h-11 rounded-full bg-white/10 flex items-center justify-center text-white/70 hover:bg-[#c79375] hover:text-white transition-colors">
-                        <img src="img/logo-instagram.svg" class="w-6 h-6" alt="Instagram">
+                        <img src="{{ asset('img/logo-instagram.svg') }}" class="w-6 h-6" alt="Instagram">
                     </a>
                     <a href="#"
                         class="w-11 h-11 rounded-full bg-white/10 flex items-center justify-center text-white/70 hover:bg-[#c79375] hover:text-white transition-colors">
-                        <img src="img/logo-facebook.svg" class="w-6 h-6" alt="Facebook">
+                        <img src="{{ asset('img/logo-facebook.svg') }}" class="w-6 h-6" alt="Facebook">
 
                     </a>
                     <a href="#"
                         class="w-11 h-11 rounded-full bg-white/10 flex items-center justify-center text-white/70 hover:bg-[#c79375] hover:text-white transition-colors">
-                        <img src="img/logo-tiktok.svg" class="w-5 h-5" alt="Tiktok">
+                        <img src="{{ asset('img/logo-tiktok.svg') }}" class="w-5 h-5" alt="Tiktok">
 
                     </a>
                 </div>

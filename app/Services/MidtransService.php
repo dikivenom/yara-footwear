@@ -6,34 +6,31 @@ use App\Models\Order;
 use App\Models\Payment;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Midtrans\Config;
+use Midtrans\Notification;
+use Midtrans\Snap;
 
 class MidtransService
 {
-    protected string $serverKey;
-    protected string $clientKey;
-    protected bool   $isProduction;
-    protected string $snapUrl;
-
     public function __construct(
         protected CheckoutService $checkoutService,
     ) {
-        $this->serverKey    = config('services.midtrans.server_key');
-        $this->clientKey    = config('services.midtrans.client_key');
-        $this->isProduction = config('services.midtrans.is_production', false);
-        $this->snapUrl      = $this->isProduction
-            ? 'https://app.midtrans.com/snap/v1/transactions'
-            : 'https://app.sandbox.midtrans.com/snap/v1/transactions';
+        Config::$serverKey    = config('services.midtrans.server_key');
+        Config::$clientKey    = config('services.midtrans.client_key');
+        Config::$isProduction = config('services.midtrans.is_production', false);
+        Config::$isSanitized  = true;
+        Config::$is3ds        = true;
     }
 
     /**
-     * Buat Snap token untuk payment popup
+     * Buat Snap token untuk payment popup, pakai SDK resmi.
      */
     public function createSnapToken(Order $order): array
     {
-        $payload = [
+        $params = [
             'transaction_details' => [
                 'order_id'     => $order->order_code,
-                'gross_amount' => $order->grand_total,
+                'gross_amount' => (int) $order->grand_total,
             ],
             'customer_details' => [
                 'first_name' => $order->name,
@@ -46,49 +43,49 @@ class MidtransService
             ],
         ];
 
-        $response = \Illuminate\Support\Facades\Http::withBasicAuth($this->serverKey, '')
-            ->post($this->snapUrl, $payload);
-
-        if ($response->failed()) {
-            Log::error('Midtrans Snap Error', $response->json());
+        try {
+            $snapToken = Snap::getSnapToken($params);
+        } catch (\Exception $e) {
+            Log::error('Midtrans Snap Error', ['message' => $e->getMessage()]);
             throw new \Exception('Gagal membuat transaksi Midtrans.');
         }
-
-        $data = $response->json();
 
         Payment::create([
             'order_id'          => $order->id,
             'status'            => 'pending',
             'midtrans_order_id' => $order->order_code,
-            'payload'           => $payload,
+            'payload'           => $params,
         ]);
 
         $order->update([
-            'payment_url'       => $data['redirect_url'],
             'midtrans_order_id' => $order->order_code,
         ]);
 
         return [
-            'snap_token'   => $data['token'],
-            'redirect_url' => $data['redirect_url'],
+            'snap_token' => $snapToken,
         ];
     }
 
     /**
-     * Handle webhook callback dari Midtrans
+     * Handle webhook callback dari Midtrans, pakai \Midtrans\Notification
+     * yang otomatis fetch status transaksi asli dari server Midtrans
+     * (bukan cuma percaya body POST yang masuk).
      */
-    public function handleCallback(array $payload): void
+    public function handleCallback(): void
     {
-        if (!$this->validateSignature($payload)) {
-            Log::warning('Midtrans invalid signature', $payload);
-            throw new \Exception('Invalid signature.');
+        try {
+            $notification = new Notification();
+        } catch (\Exception $e) {
+            Log::warning('Midtrans notification gagal diparse', ['message' => $e->getMessage()]);
+            throw new \Exception('Invalid notification.');
         }
 
-        $orderCode = $payload['order_id'];
+        $orderCode          = $notification->order_id;
+        $transactionStatus  = $notification->transaction_status;
+        $fraudStatus        = $notification->fraud_status ?? null;
 
-        DB::transaction(function () use ($orderCode, $payload) {
+        DB::transaction(function () use ($orderCode, $transactionStatus, $fraudStatus, $notification) {
 
-            // Lock row Order supaya callback bersamaan tidak saling tabrakan.
             $order = Order::where('order_code', $orderCode)->lockForUpdate()->first();
 
             if (!$order) {
@@ -96,37 +93,18 @@ class MidtransService
                 return;
             }
 
-            // IDEMPOTENCY: kalau order sudah final (bukan pending), callback ini
-            // adalah duplikat dari transaction_status yang sudah pernah diproses — abaikan.
-            if (!in_array($order->status, [Order::STATUS_PENDING])) {
+            // IDEMPOTENCY: kalau order sudah final (bukan pending), abaikan callback duplikat.
+            if ($order->status !== Order::STATUS_PENDING) {
                 Log::info("Webhook Midtrans diabaikan, order {$order->order_code} sudah berstatus {$order->status}");
                 return;
             }
 
-            $transactionStatus = $payload['transaction_status'];
-            $fraudStatus       = $payload['fraud_status'] ?? null;
-
-            $this->updateOrderStatus($order, $transactionStatus, $fraudStatus, $payload);
+            $this->updateOrderStatus($order, $transactionStatus, $fraudStatus, (array) $notification);
         });
     }
 
     /**
-     * Validasi signature dari Midtrans
-     */
-    public function validateSignature(array $payload): bool
-    {
-        $orderId      = $payload['order_id'];
-        $statusCode   = $payload['status_code'];
-        $grossAmount  = $payload['gross_amount'];
-        $signatureKey = $payload['signature_key'];
-
-        $expectedSignature = hash('sha512', $orderId . $statusCode . $grossAmount . $this->serverKey);
-
-        return hash_equals($expectedSignature, $signatureKey);
-    }
-
-    /**
-     * Update status order berdasarkan callback Midtrans.
+     * Update status order berdasarkan notifikasi Midtrans.
      * Dipanggil dari dalam transaction + lock di handleCallback().
      */
     protected function updateOrderStatus(Order $order, string $transactionStatus, ?string $fraudStatus, array $payload): void
@@ -145,25 +123,27 @@ class MidtransService
             default  => Order::STATUS_PENDING,
         };
 
+        $transactionId = $payload['transaction_id'] ?? null;
+        $paymentType   = $payload['payment_type'] ?? null;
+
         $order->update([
             'payment_status'          => $paymentStatus,
             'status'                  => $orderStatus,
-            'payment_type'            => $payload['payment_type'] ?? null,
-            'midtrans_transaction_id' => $payload['transaction_id'] ?? null,
+            'payment_type'            => $paymentType,
+            'midtrans_transaction_id' => $transactionId,
             'paid_at'                 => $paymentStatus === 'paid' ? now() : null,
         ]);
 
-        // Idempotent lewat kunci midtrans_transaction_id, bukan cuma "latest payment".
         Payment::updateOrCreate(
-            ['midtrans_transaction_id' => $payload['transaction_id'] ?? null],
+            ['midtrans_transaction_id' => $transactionId],
             [
                 'order_id'                => $order->id,
-                'method'                  => $payload['payment_type'] ?? null,
+                'method'                  => $paymentType,
                 'status'                  => $paymentStatus,
-                'transaction_id'          => $payload['transaction_id'] ?? null,
-                'payment_type'            => $payload['payment_type'] ?? null,
+                'transaction_id'          => $transactionId,
+                'payment_type'            => $paymentType,
                 'midtrans_order_id'       => $order->order_code,
-                'midtrans_transaction_id' => $payload['transaction_id'] ?? null,
+                'midtrans_transaction_id' => $transactionId,
                 'fraud_status'            => $fraudStatus,
                 'transaction_status'      => $transactionStatus,
                 'payload'                 => $payload,
@@ -172,37 +152,32 @@ class MidtransService
         );
 
         if ($paymentStatus === 'paid') {
-            // Stok sudah dikurangi (reserved) sejak createOrder() — dianggap resmi terjual.
-            // Kosongkan cart pemilik order (hanya bisa untuk user login, lihat catatan di bawah).
             if ($order->user_id) {
                 \App\Models\Cart::where('user_id', $order->user_id)
                     ->first()?->items()->delete();
             }
-
         } elseif ($paymentStatus === 'failed') {
-            // Lepas reservasi stok — kembalikan ke ProductVariant.
             $this->checkoutService->releaseReservation($order);
         }
-
-        // paymentStatus === 'pending' → tidak ada aksi tambahan, tunggu callback berikutnya.
     }
 
     /**
-     * Build item details untuk Midtrans
+     * Build item details untuk Midtrans.
+     * Wajib: total item_details HARUS sama persis dengan gross_amount.
      */
     protected function buildItemDetails(Order $order): array
     {
         $items = $order->orderDetails->map(fn($detail) => [
-            'id'       => $detail->product_variant_id,
-            'price'    => $detail->price,
-            'quantity' => $detail->quantity,
+            'id'       => (string) $detail->product_variant_id,
+            'price'    => (int) $detail->price,
+            'quantity' => (int) $detail->quantity,
             'name'     => substr($detail->product->name, 0, 50),
         ])->toArray();
 
         if ($order->delivery_fee > 0) {
             $items[] = [
                 'id'       => 'SHIPPING',
-                'price'    => $order->delivery_fee,
+                'price'    => (int) $order->delivery_fee,
                 'quantity' => 1,
                 'name'     => 'Ongkos Kirim',
             ];
@@ -211,7 +186,7 @@ class MidtransService
         if ($order->discount > 0) {
             $items[] = [
                 'id'       => 'DISCOUNT',
-                'price'    => -$order->discount,
+                'price'    => -(int) $order->discount,
                 'quantity' => 1,
                 'name'     => 'Diskon Promo',
             ];

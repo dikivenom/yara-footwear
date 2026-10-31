@@ -10,7 +10,7 @@ class MidtransWebhookController extends Controller
     public function handle(Request $request, MidtransService $midtransService)
     {
         try {
-            $midtransService->handleCallback($request->all());
+            $midtransService->handleCallback();
         } catch (\Exception $e) {
             \Log::error('Midtrans webhook error: ' . $e->getMessage());
             return response()->json(['message' => $e->getMessage()], 400);

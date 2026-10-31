@@ -11,23 +11,22 @@ use Illuminate\Support\Facades\DB;
 
 class CheckoutService
 {
+    // Reservasi stok untuk order pending, dilepas otomatis kalau lewat batas ini.
     protected const RESERVATION_MINUTES = 15;
 
     public function __construct(
         protected CartService $cartService
     ) {}
 
-    /**
-     * Validasi promo code dan hitung diskon.
-     */
-    public function applyPromoCode(string $code, int $subtotal): array
+    // === PROMO CODE ===
+
+    // Validasi kode promo dan hitung diskon produk + ongkir secara terpisah.
+    public function applyPromoCode(string $code, int $productSubtotal, int $shippingCost = 0): array
     {
-        $promo = PromoCode::where('code', $code)
-            ->where('is_active', true)
-            ->first();
+        $promo = PromoCode::where('code', $code)->first();
 
         if (!$promo) {
-            throw new \Exception('Kode promo tidak ditemukan atau tidak aktif.');
+            throw new \Exception('Kode promo tidak ditemukan.');
         }
 
         if ($promo->start_date && now()->lt($promo->start_date)) {
@@ -35,14 +34,12 @@ class CheckoutService
         }
 
         if ($promo->end_date && now()->gt($promo->end_date)) {
-            throw new \Exception('Kode promo sudah kadaluarsa.');
+            throw new \Exception('Kode promo sudah kadaluwarsa.');
         }
 
-        if ($promo->min_order && $subtotal < $promo->min_order) {
+        if ($promo->min_order && $productSubtotal < $promo->min_order) {
             throw new \Exception(
-                'Minimum order Rp ' .
-                number_format($promo->min_order, 0, ',', '.') .
-                ' untuk menggunakan promo ini.'
+                'Minimum order Rp ' . number_format($promo->min_order, 0, ',', '.') . ' untuk menggunakan promo ini.'
             );
         }
 
@@ -50,35 +47,82 @@ class CheckoutService
             throw new \Exception('Kode promo sudah habis digunakan.');
         }
 
-        $discount = 0;
+        $productDiscount = $this->calculateProductDiscount($promo, $productSubtotal);
+        $shippingDiscount = $this->calculateShippingDiscount($promo, $shippingCost);
 
-        if ($promo->discount_type === 'percentage') {
-            $discount = (int) ($subtotal * $promo->discount_value / 100);
-        } else {
-            $discount = min(
-                (int) $promo->discount_value,
-                $subtotal
-            );
+        // Voucher ongkir butuh ongkir aktual sebagai dasar hitung — kalau
+        // belum pilih pengiriman, beri pesan spesifik, bukan generik.
+        if ($productDiscount === 0 && $shippingDiscount === 0) {
+            if ($promo->discount_target === 'shipping' && $shippingCost <= 0) {
+                throw new \Exception('Pilih metode pengiriman terlebih dahulu sebelum menggunakan voucher ongkir ini.');
+            }
+
+            throw new \Exception('Kode promo ini tidak memberikan potongan untuk pesanan ini.');
         }
 
         return [
             'promo' => $promo,
-            'discount' => $discount,
+            'product_discount' => $productDiscount,
+            'shipping_discount' => $shippingDiscount,
+            // "Gratis ongkir" hanya true kalau diskon benar-benar menutup SELURUH ongkir
+            // (bisa false meski tipe kuponnya 'free' kalau kena cap max_shipping_discount).
+            'is_free_shipping' => $promo->discount_target === 'shipping'
+                && $promo->shipping_discount_type === 'free'
+                && $shippingDiscount >= $shippingCost,
         ];
     }
 
-    /**
-     * Hitung total pesanan.
-     */
-    public function calculateTotals(
-        int $subtotal,
-        int $deliveryFee,
-        int $discount
-    ): array {
-        $grandTotal = max(
-            0,
-            $subtotal + $deliveryFee - $discount
-        );
+    // Hitung potongan produk. Fixed di-cap ke subtotal supaya tidak minus.
+    protected function calculateProductDiscount(PromoCode $promo, int $productSubtotal): int
+    {
+        if ($promo->discount_target !== 'product') {
+            return 0;
+        }
+
+        if (!$promo->product_discount_type || !$promo->product_discount_value) {
+            return 0;
+        }
+
+        if ($promo->product_discount_type === 'percentage') {
+            return (int) ($productSubtotal * $promo->product_discount_value / 100);
+        }
+
+        return (int) min($promo->product_discount_value, $productSubtotal);
+    }
+
+    // Hitung potongan ongkir. Di-cap dua lapis: batas subsidi seller
+    // (max_shipping_discount) lalu ongkir aktual — supaya seller tidak
+    // pernah menanggung lebih dari yang dia set, walau kupon "free" 100%.
+    protected function calculateShippingDiscount(PromoCode $promo, int $shippingCost): int
+    {
+        if ($promo->discount_target !== 'shipping') {
+            return 0;
+        }
+
+        if (!$promo->shipping_discount_type || $shippingCost <= 0) {
+            return 0;
+        }
+
+        $rawDiscount = match ($promo->shipping_discount_type) {
+            'free' => $shippingCost,
+            'percentage' => $shippingCost * $promo->shipping_discount_value / 100,
+            'fixed' => (float) $promo->shipping_discount_value,
+            default => 0,
+        };
+
+        if ($promo->max_shipping_discount) {
+            $rawDiscount = min($rawDiscount, $promo->max_shipping_discount);
+        }
+
+        return (int) min($rawDiscount, $shippingCost);
+    }
+
+    // === TOTALS & STOCK ===
+
+    // Gabungkan subtotal + ongkir - diskon jadi grand total. Tidak pernah negatif.
+    public function calculateTotals(int $subtotal, int $deliveryFee, int $discount): array
+    {
+        $grandTotal = max(0, $subtotal + $deliveryFee - $discount);
 
         return [
             'subtotal' => $subtotal,
@@ -88,12 +132,8 @@ class CheckoutService
         ];
     }
 
-    /**
-     * Validasi stok TANPA lock.
-     *
-     * Dipakai untuk memberikan feedback cepat
-     * sebelum masuk ke transaction.
-     */
+    // Cek stok cepat TANPA lock — untuk feedback awal sebelum masuk transaction.
+    // Validasi final (dengan lock) tetap dilakukan ulang di createOrder().
     public function validateStock($cartItems): array
     {
         $issues = [];
@@ -101,10 +141,7 @@ class CheckoutService
         foreach ($cartItems as $item) {
             $isDb = Auth::check() && !is_array($item);
 
-            $variantId = $isDb
-                ? $item->product_variant_id
-                : $item['variant_id'];
-
+            $variantId = $isDb ? $item->product_variant_id : $item['variant_id'];
             $quantity = $item->quantity ?? $item['quantity'];
 
             $variant = ProductVariant::find($variantId);
@@ -129,13 +166,10 @@ class CheckoutService
         ];
     }
 
-    /**
-     * Buat order dari Cart atau Buy Now.
-     *
-     * Buy Now tidak dimasukkan ke Cart.
-     *
-     * @param bool $isBuyNow
-     */
+    // === ORDER CREATION ===
+
+    // Buat order dari Cart atau Buy Now (Buy Now tidak pernah masuk Cart).
+    // Stok di-lock & divalidasi ulang di dalam transaction untuk cegah race condition.
     public function createOrder(
         array $customerData,
         int $deliveryFee,
@@ -143,98 +177,44 @@ class CheckoutService
         ?int $promoCodeId,
         bool $isBuyNow = false
     ): Order {
-        /*
-         * Tentukan sumber item:
-         *
-         * Buy Now
-         * → session buy_now
-         *
-         * Checkout biasa
-         * → Cart
-         */
         if ($isBuyNow) {
             $buyNowItem = $this->cartService->getBuyNowItem();
-
-            $cartItems = $buyNowItem
-                ? collect([$buyNowItem])
-                : collect();
+            $cartItems = $buyNowItem ? collect([$buyNowItem]) : collect();
         } else {
             $cartItems = $this->cartService->getItems();
         }
 
         if ($cartItems->isEmpty()) {
             throw new \Exception(
-                $isBuyNow
-                    ? 'Produk untuk pembelian langsung tidak ditemukan.'
-                    : 'Keranjang kosong.'
+                $isBuyNow ? 'Produk untuk pembelian langsung tidak ditemukan.' : 'Keranjang kosong.'
             );
         }
 
-        return DB::transaction(function () use (
-            $customerData,
-            $deliveryFee,
-            $discount,
-            $promoCodeId,
-            $cartItems
-        ) {
-            /*
-             * Normalisasi item menjadi:
-             *
-             * variant_id
-             * quantity
-             */
+        return DB::transaction(function () use ($customerData, $deliveryFee, $discount, $promoCodeId, $cartItems) {
+            // Normalisasi item jadi variant_id + quantity, urut by id untuk cegah deadlock.
             $itemsData = $cartItems
-                ->map(function ($item) {
-                    $isDb = Auth::check() && !is_array($item);
-
-                    return [
-                        'variant_id' => $isDb
-                            ? $item->product_variant_id
-                            : $item['variant_id'],
-
-                        'quantity' => $isDb
-                            ? $item->quantity
-                            : $item['quantity'],
-                    ];
-                })
+                ->map(fn ($item) => [
+                    'variant_id' => (Auth::check() && !is_array($item)) ? $item->product_variant_id : $item['variant_id'],
+                    'quantity' => (Auth::check() && !is_array($item)) ? $item->quantity : $item['quantity'],
+                ])
                 ->sortBy('variant_id')
                 ->values();
 
-            $variantIds = $itemsData
-                ->pluck('variant_id')
-                ->unique()
-                ->values();
+            $variantIds = $itemsData->pluck('variant_id')->unique()->values();
 
-            /*
-             * LOCK semua ProductVariant yang akan diproses.
-             *
-             * orderBy(id) membantu mencegah deadlock
-             * ketika beberapa checkout terjadi bersamaan.
-             */
-            $lockedVariants = ProductVariant::whereIn(
-                'id',
-                $variantIds
-            )
+            // Lock semua variant yang terlibat sebelum validasi stok final.
+            $lockedVariants = ProductVariant::whereIn('id', $variantIds)
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('id');
 
-            /*
-             * Validasi stok FINAL setelah row berhasil
-             * di-lock.
-             */
             $shortages = [];
 
             foreach ($itemsData as $line) {
-                $variant = $lockedVariants->get(
-                    $line['variant_id']
-                );
+                $variant = $lockedVariants->get($line['variant_id']);
 
-                if (
-                    !$variant ||
-                    $variant->stock < $line['quantity']
-                ) {
+                if (!$variant || $variant->stock < $line['quantity']) {
                     $shortages[] = [
                         'variant_id' => $line['variant_id'],
                         'requested' => $line['quantity'],
@@ -250,104 +230,45 @@ class CheckoutService
                 );
             }
 
-            /*
-             * Hitung subtotal dari ITEM YANG BENAR-BENAR
-             * akan dibuat menjadi Order.
-             *
-             * Ini penting supaya Buy Now tidak mengambil
-             * subtotal dari Cart biasa.
-             */
-            $subtotal = $this->calculateItemsSubtotal(
-                $cartItems
-            );
+            // Subtotal dihitung dari item yang BENAR-BENAR akan jadi order
+            // (bukan dari Cart service lagi), supaya Buy Now tidak salah ambil data Cart.
+            $subtotal = $this->calculateItemsSubtotal($cartItems);
+            $totals = $this->calculateTotals($subtotal, $deliveryFee, $discount);
 
-            $totals = $this->calculateTotals(
-                $subtotal,
-                $deliveryFee,
-                $discount
-            );
-
-            /*
-             * Buat Order.
-             */
             $order = Order::create([
                 'user_id' => Auth::id(),
-
                 'promo_code_id' => $promoCodeId,
-
                 'order_code' => Order::generateOrderCode(),
-
                 'name' => $customerData['name'],
-
                 'phone' => $customerData['phone'],
-
                 'email' => $customerData['email'],
-
                 'address' => $customerData['address'],
-
                 'city' => $customerData['city'],
-
                 'post_code' => $customerData['post_code'],
-
                 'subtotal' => $totals['subtotal'],
-
                 'delivery_fee' => $totals['delivery_fee'],
-
                 'discount' => $totals['discount'],
-
                 'grand_total' => $totals['grand_total'],
-
                 'status' => Order::STATUS_PENDING,
-
                 'payment_status' => 'pending',
-
-                /*
-                 * Reservation berlaku selama 15 menit.
-                 */
-                'expires_at' => now()->addMinutes(
-                    self::RESERVATION_MINUTES
-                ),
+                'expires_at' => now()->addMinutes(self::RESERVATION_MINUTES),
             ]);
 
-            /*
-             * Buat OrderDetail dan reserve stok.
-             */
-            $this->createOrderDetails(
-                $order,
-                $cartItems,
-                $lockedVariants
-            );
+            $this->createOrderDetails($order, $cartItems, $lockedVariants);
 
-            /*
-             * Catat penggunaan promo.
-             */
             if ($promoCodeId) {
-                PromoCode::where('id', $promoCodeId)
-                    ->increment('used_count');
+                PromoCode::where('id', $promoCodeId)->increment('used_count');
             }
 
-            /*
-             * Jangan kosongkan Cart di sini.
-             *
-             * Cart baru dikosongkan setelah pembayaran
-             * berhasil melalui webhook Midtrans.
-             *
-             * Buy Now juga tidak perlu clear cart karena
-             * memang tidak pernah masuk ke Cart.
-             */
+            // Cart TIDAK dikosongkan di sini — baru dikosongkan setelah
+            // pembayaran sukses lewat webhook Midtrans. Buy Now juga tidak
+            // perlu clear cart karena memang tidak pernah masuk Cart.
 
             return $order;
         });
     }
 
-    /**
-     * Hitung subtotal berdasarkan item yang akan dibeli.
-     *
-     * Mendukung:
-     * - Cart database
-     * - Cart session guest
-     * - Buy Now
-     */
+    // Hitung subtotal dari item aktual (Cart DB, Cart session guest, atau Buy Now).
     protected function calculateItemsSubtotal($items): int
     {
         return (int) $items->sum(function ($item) {
@@ -355,147 +276,77 @@ class CheckoutService
 
             if ($isDb) {
                 $product = $item->productVariant->product;
-
-                $price = $product->is_sale && $product->sale_price
-                    ? (int) $product->sale_price
-                    : (int) $product->price;
+                $price = $product->is_sale && $product->sale_price ? (int) $product->sale_price : (int) $product->price;
 
                 return $price * (int) $item->quantity;
             }
 
-            $price = !empty($item['is_sale'])
-                && !empty($item['sale_price'])
-                ? (int) $item['sale_price']
-                : (int) $item['price'];
+            $price = !empty($item['is_sale']) && !empty($item['sale_price']) ? (int) $item['sale_price'] : (int) $item['price'];
 
             return $price * (int) $item['quantity'];
         });
     }
 
-    /**
-     * Buat OrderDetail dan reserve stok.
-     *
-     * ProductVariant sudah di-lock oleh createOrder().
-     */
-    protected function createOrderDetails(
-        Order $order,
-        $cartItems,
-        $lockedVariants
-    ): void {
+    // Buat OrderDetail per item + reserve stok. Variant sudah di-lock oleh createOrder().
+    protected function createOrderDetails(Order $order, $cartItems, $lockedVariants): void
+    {
         foreach ($cartItems as $item) {
             $isDb = Auth::check() && !is_array($item);
 
-            $variantId = $isDb
-                ? $item->product_variant_id
-                : $item['variant_id'];
-
-            $quantity = $isDb
-                ? $item->quantity
-                : $item['quantity'];
+            $variantId = $isDb ? $item->product_variant_id : $item['variant_id'];
+            $quantity = $isDb ? $item->quantity : $item['quantity'];
 
             $variant = $lockedVariants->get($variantId);
 
             if (!$variant) {
-                throw new \Exception(
-                    'Variant produk tidak ditemukan.'
-                );
+                throw new \Exception('Variant produk tidak ditemukan.');
             }
 
-            /*
-             * Product.
-             */
             $product = $variant->product;
+            $productId = $isDb ? $item->productVariant->product_id : $item['product_id'];
 
-            $productId = $isDb
-                ? $item->productVariant->product_id
-                : $item['product_id'];
-
-            /*
-             * Gunakan harga sale jika sedang sale.
-             */
+            // Pakai harga sale kalau sedang sale.
             if ($isDb) {
-                $price = $product->is_sale && $product->sale_price
-                    ? (int) $product->sale_price
-                    : (int) $product->price;
+                $price = $product->is_sale && $product->sale_price ? (int) $product->sale_price : (int) $product->price;
             } else {
-                $price = !empty($item['is_sale'])
-                    && !empty($item['sale_price'])
-                    ? (int) $item['sale_price']
-                    : (int) $item['price'];
+                $price = !empty($item['is_sale']) && !empty($item['sale_price']) ? (int) $item['sale_price'] : (int) $item['price'];
             }
 
-            /*
-             * Buat detail order.
-             */
             $order->orderDetails()->create([
                 'product_id' => $productId,
-
                 'product_variant_id' => $variantId,
-
                 'quantity' => $quantity,
-
                 'price' => $price,
-
                 'subtotal' => $price * $quantity,
             ]);
 
-            /*
-             * Reserve stok.
-             *
-             * ProductVariant sudah di-lock sehingga
-             * aman dari race condition.
-             */
-            ProductVariant::where('id', $variantId)
-                ->decrement('stock', $quantity);
+            // Aman dari race condition karena variant sudah di-lock di atas.
+            ProductVariant::where('id', $variantId)->decrement('stock', $quantity);
         }
     }
 
-    /**
-     * Lepas reservation stok untuk order
-     * yang expired / cancelled / gagal bayar.
-     */
+    // === RESERVATION RELEASE ===
+
+    // Lepas reservasi stok untuk order yang expired/cancelled/gagal bayar.
     public function releaseReservation(Order $order): void
     {
         DB::transaction(function () use ($order) {
-            /*
-             * Lock Order agar proses release tidak
-             * dijalankan dua kali secara bersamaan.
-             */
-            $lockedOrder = Order::where('id', $order->id)
-                ->lockForUpdate()
-                ->first();
+            // Lock order supaya release tidak dobel-jalan bersamaan.
+            $lockedOrder = Order::where('id', $order->id)->lockForUpdate()->first();
 
-            if (
-                !$lockedOrder ||
-                $lockedOrder->status !== Order::STATUS_PENDING
-            ) {
-                /*
-                 * Sudah diproses proses lain.
-                 */
-                return;
+            if (!$lockedOrder || $lockedOrder->status !== Order::STATUS_PENDING) {
+                return; // Sudah diproses proses lain.
             }
 
-            /*
-             * Ambil detail order.
-             */
             $lockedOrder->load('orderDetails');
 
             foreach ($lockedOrder->orderDetails as $detail) {
-                ProductVariant::where(
-                    'id',
-                    $detail->product_variant_id
-                )->increment(
-                    'stock',
-                    $detail->quantity
-                );
+                ProductVariant::where('id', $detail->product_variant_id)
+                    ->increment('stock', $detail->quantity);
             }
 
-            /*
-             * Tandai order expired.
-             */
             $lockedOrder->update([
                 'status' => Order::STATUS_EXPIRED,
-
                 'payment_status' => 'expired',
             ]);
         });

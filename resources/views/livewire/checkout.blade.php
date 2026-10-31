@@ -39,8 +39,8 @@
                             </div>
                             <div>
                                 <label class="block text-xs font-medium text-[#4d3a2f] mb-1">Email</label>
-                                <input wire:model="email" type="email"
-                                    class="w-full px-4 py-2.5 border border-[#e5ddd6] rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#c79375] placeholder:opacity-70"
+                                <input wire:model="email" type="email" readonly disabled
+                                    class="w-full px-4 py-2.5 border border-[#e5ddd6] rounded-xl text-sm bg-gray-50 text-[#8a7a6f] cursor-not-allowed"
                                     placeholder="email@kamu.com" />
                                 @error('email')
                                     <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
@@ -50,7 +50,6 @@
                     </div>
                 </div>
 
-                {{-- Alamat Pengiriman --}}
                 <div class="bg-white rounded-xl border border-[#ece5df] p-5">
                     <h2 class="font-semibold text-[#2b2019] mb-4">Alamat Pengiriman</h2>
                     <div class="space-y-3">
@@ -62,6 +61,22 @@
                             @error('address')
                                 <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
                             @enderror
+                        </div>
+
+                        {{-- Kode Pos dipindah ke sini, di atas Provinsi/Kota --}}
+                        <div class="w-full sm:w-1/2">
+                            <label class="block text-xs font-medium text-[#4d3a2f] mb-1">
+                                Kode Pos
+                                <span wire:loading wire:target="updatedPostCode"
+                                    class="text-[#9d8f84] font-normal">(Mencari...)</span>
+                            </label>
+                            <input wire:model.live.debounce.500ms="postCode" type="text"
+                                class="w-full px-4 py-2.5 border border-[#e5ddd6] rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#c79375]"
+                                placeholder="Masukkan kode pos dulu" maxlength="10" />
+                            @error('postCode')
+                                <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
+                            @enderror
+                            <p class="text-xs text-[#9d8f84] mt-1">Provinsi & Kota akan terisi otomatis.</p>
                         </div>
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -99,16 +114,6 @@
                                 @enderror
                             </div>
                         </div>
-
-                        <div class="w-full sm:w-1/2">
-                            <label class="block text-xs font-medium text-[#4d3a2f] mb-1">Kode Pos</label>
-                            <input wire:model="postCode" type="text"
-                                class="w-full px-4 py-2.5 border border-[#e5ddd6] rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#c79375]"
-                                placeholder="12345" maxlength="10" />
-                            @error('postCode')
-                                <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
-                            @enderror
-                        </div>
                     </div>
                 </div>
 
@@ -120,12 +125,12 @@
                     <div class="mb-4">
                         <label class="block text-xs font-medium text-[#4d3a2f] mb-2">Kurir</label>
                         <div class="flex flex-wrap gap-2">
-                            @foreach ([
-        'jne' => 'img/logo-jne.png',
-        'jnt' => 'img/logo-jnt.png',
-        'sicepat' => 'img/logo-sicepat.svg',
-        'pos' => 'img/logo-pos-indonesia.png',
-    ] as $value => $logo)
+                                            @foreach ([
+                        'jne' => 'img/logo-jne.png',
+                        'jnt' => 'img/logo-jnt-2.png',
+                        'sicepat' => 'img/logo-sicepat.svg',
+                        'pos' => 'img/logo-pos-indonesia.png',
+                    ] as $value => $logo)
                                 <button type="button" wire:click="$set('courier', '{{ $value }}')"
                                     class="cursor-pointer flex items-center justify-center h-14 w-24 px-3 py-2 rounded-xl border transition bg-white
                                     {{ $courier === $value ? 'border-[#c79375] ring-2 ring-[#e6c5b4]' : 'border-[#e5ddd6] hover:border-[#c79375]' }}">
@@ -157,7 +162,7 @@
                                             <p class="text-sm font-medium text-[#2b2019]">{{ strtoupper($courier) }}
                                                 {{ $shipping['service'] }}</p>
                                             <p class="text-xs text-[#9d8f84]">Estimasi pengiriman:
-                                                {{ $shipping['etd'] }}</p>
+                                                {{ $this->formatEtd($shipping['etd']) }}</p>
                                         </div>
                                         <p class="text-sm font-semibold text-[#8a5c44]">
                                             Rp {{ number_format($shipping['cost'], 0, ',', '.') }}
@@ -201,7 +206,7 @@
                             </button>
                         </form>
                         @if ($promoMessage)
-                            <p class="text-red-500 text-xs mt-2">{{ $promoMessage }}</p>
+                            <p class="text-[#DE2C52] text-xs mt-2">{{ $promoMessage }}</p>
                         @endif
                     @endif
                 </div>
@@ -210,108 +215,116 @@
 
             {{-- RIGHT: Summary --}}
             <div class="lg:w-80 shrink-0">
-                <div class="bg-white rounded-xl border border-[#ece5df] p-5 sticky top-4">
-                    <h2 class="font-semibold text-[#2b2019] mb-4">Ringkasan Pesanan</h2>
+                <div class="lg:sticky lg:top-4 space-y-4">
 
-                    @php
-                        $itemDiscountTotal = 0;
-                    @endphp
+                    <div class="bg-white rounded-xl border border-[#ece5df] p-5">
+                        <h2 class="font-semibold text-[#2b2019] mb-4">Ringkasan Pesanan</h2>
 
-                    {{-- Cart Items --}}
-                    <div class="space-y-3 mb-4">
-                        @foreach ($cartItems as $item)
+                        {{-- Cart Items --}}
+                        <div class="space-y-3 mb-4">
+                            @foreach ($cartItems as $item)
+                                <div class="flex gap-3">
+                                    <img src="{{ $item['thumbnail'] }}" alt="{{ $item['product_name'] }}"
+                                        class="w-14 h-14 object-cover rounded-lg border border-[#ece5df] shrink-0">
+
+                                    <div class="flex-1 min-w-0">
+                                        <p class="text-lg font-medium text-[#2b2019] line-clamp-2">
+                                            {{ $item['product_name'] }}
+                                        </p>
+
+                                        <div
+                                            class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[#61442f]">
+                                            <span>{{ $item['color'] }}</span>
+                                            <span class="text-[#b9aaa2]">•</span>
+                                            <span>Size {{ $item['size'] }}</span>
+                                            <span class="text-[#b9aaa2]">•</span>
+                                            <span>{{ $item['qty'] }} pcs</span>
+                                        </div>
+
+                                        {{-- Harga per item: harga asli dicoret kalau sedang sale --}}
+                                        <div class="flex items-center gap-2 mt-1">
+                                            @if ($item['is_sale'] && $item['sale_price'])
+                                                <span class="text-xs text-[#b9aaa2] line-through">
+                                                    Rp {{ number_format($item['price'], 0, ',', '.') }}
+                                                </span>
+                                            @endif
+                                            <span class="text-sm font-medium text-[#8a5c44]">
+                                                Rp {{ number_format($item['effective_price'], 0, ',', '.') }}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+
+                        {{-- RINCIAN HARGA --}}
+                        <div class="mt-2">
+                            <h3 class="font-bold text-[#2b2019] text-lg mb-3">Rincian Harga</h3>
+
                             @php
-                                $isDb = !is_array($item);
-
-                                $product = $isDb ? $item->productVariant->product ?? null : null;
-
-                                $productName = $isDb ? $product->name ?? '-' : $item['product_name'];
-                                $price = $isDb ? $product->price ?? 0 : $item['price'];
-                                $salePrice = $isDb ? $product->sale_price ?? null : $item['sale_price'] ?? null;
-                                $isSale = $isDb ? $product->is_sale ?? false : $item['is_sale'] ?? false;
-                                $qty = $isDb ? $item->quantity : $item['quantity'];
-                                $color = $isDb ? $item->productVariant->color->name ?? '-' : $item['color'];
-                                $size = $isDb ? $item->productVariant->size->size ?? '-' : $item['size'];
-                                $colorId = $isDb ? $item->productVariant->color_id ?? null : null;
-
-                                $effectivePrice = $isSale && $salePrice ? $salePrice : $price;
-
-                                if ($isSale && $salePrice) {
-                                    $itemDiscountTotal += ($price - $salePrice) * $qty;
-                                }
-
-                                $colorImage =
-                                    $isDb && $product
-                                        ? $product->productColorImages?->firstWhere('color_id', $colorId)?->image
-                                        : null;
-
-                                $thumbnail = $isDb
-                                    ? ($colorImage
-                                        ? \Illuminate\Support\Facades\Storage::url($colorImage)
-                                        : $product->thumbnail_url ?? 'https://picsum.photos/300/300')
-                                    : (\Illuminate\Support\Str::startsWith($item['thumbnail'], ['http://', 'https://'])
-                                        ? $item['thumbnail']
-                                        : \Illuminate\Support\Facades\Storage::url($item['thumbnail']));
+                                $discountRowClass =
+                                    'flex justify-between text-sm text-[#DE2C52] bg-[#f5f5f5] rounded-xl py-2 px-3 -mx-3 border border-dashed border-[#DE2C52]';
                             @endphp
 
-                            <div class="flex gap-3">
-                                <img src="{{ $thumbnail }}" alt="{{ $productName }}"
-                                    class="w-14 h-14 object-cover rounded-lg border border-[#ece5df] shrink-0">
-
-                                <div class="flex-1 min-w-0">
-                                    <p class="text-lg font-medium text-[#2b2019] line-clamp-2">
-                                        {{ $productName }}
-                                    </p>
-
-                                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[#61442f]">
-                                        <span>{{ $color }}</span>
-                                        <span class="text-[#b9aaa2]">•</span>
-                                        <span>Size {{ $size }}</span>
-                                        <span class="text-[#b9aaa2]">•</span>
-                                        <span>{{ $qty }} pcs</span>
-                                    </div>
-
+                            <div class="border border-[#ece5df] rounded-2xl p-4 space-y-3">
+                                <div class="flex justify-between text-sm text-[#4d3a2f]">
+                                    <span>Total Harga ({{ $totalQty }} pcs)</span>
+                                    <span>Rp {{ number_format($originalTotal, 0, ',', '.') }}</span>
                                 </div>
-                            </div>
-                        @endforeach
-                    </div>
+                                @if ($selectedShipping !== null)
+                                    @if ($isFreeShipping)
+                                        <div class="flex justify-between text-sm">
+                                            <span class="text-[#4d3a2f]">Ongkos Kirim</span>
+                                            <span class="inline-flex items-center gap-2">
+                                                <span class="text-xs text-[#b9aaa2] line-through">
+                                                    Rp {{ number_format($selectedShipping, 0, ',', '.') }}
+                                                </span>
+                                                <span class="font-semibold text-[#DE2C52]">GRATIS</span>
+                                            </span>
+                                        </div>
 
-                    @php
-                        $totalDiscount = $itemDiscountTotal + $discount;
+                                        <div
+                                            class="flex items-center gap-1.5 bg-[#f5f5f5] rounded-xl py-2 px-3 -mx-3 border border-dashed border-[#DE2C52]">
+                                            <img src="{{ asset('img/icon-sale.svg') }}" alt=""
+                                                class="w-3.5 h-3.5">
+                                            <p class="text-xs text-[#DE2C52]">
+                                                Kamu hemat Rp {{ number_format($selectedShipping, 0, ',', '.') }} dari
+                                                voucher <span
+                                                    class="font-semibold">{{ strtoupper($promoCode) }}</span>
+                                            </p>
+                                        </div>
+                                    @else
+                                        <div class="flex justify-between text-sm text-[#4d3a2f]">
+                                            <span>Ongkos Kirim</span>
+                                            <span>Rp {{ number_format($selectedShipping, 0, ',', '.') }}</span>
+                                        </div>
 
-                        $totalQty = collect($cartItems)->sum(function ($item) {
-                            return is_array($item) ? $item['quantity'] : $item->quantity;
-                        });
-                    @endphp
+                                        @if ($promoApplied && $shippingDiscount > 0)
+                                            <div class="{{ $discountRowClass }}">
+                                                <span class="inline-flex items-center gap-1">
+                                                    Diskon Ongkir
+                                                    <img src="{{ asset('img/icon-sale.svg') }}" alt=""
+                                                        class="w-4 h-4">
+                                                </span>
+                                                <span>- Rp {{ number_format($shippingDiscount, 0, ',', '.') }}</span>
+                                            </div>
 
-                    {{-- RINCIAN HARGA --}}
-                    <div class="mt-2">
-                        <h3 class="font-bold text-[#2b2019] text-lg mb-3">Rincian Harga</h3>
+                                            {{-- Info transparan: subsidi ongkir dibatasi, sisanya tetap ditagih --}}
+                                            @if ($shippingDiscount < $selectedShipping)
+                                                <p class="text-xs text-[#9d8f84] -mt-1">
+                                                    Gratis ongkir hingga Rp
+                                                    {{ number_format($shippingDiscount, 0, ',', '.') }}.
+                                                </p>
+                                            @endif
+                                        @endif
+                                    @endif
+                                @endif
 
-                        <div class="border border-[#ece5df] rounded-2xl p-4">
-                            <div class="flex justify-between text-sm text-[#4d3a2f]">
-                                <span>Subtotal ({{ $totalQty }} pcs)</span>
-                                <span>Rp {{ number_format($subtotal, 0, ',', '.') }}</span>
-                            </div>
-
-                            @if ($selectedShipping !== null)
-                                <div class="flex justify-between text-sm text-[#4d3a2f] mt-3">
-                                    <span>Ongkir</span>
-                                    <span>Rp {{ number_format($selectedShipping, 0, ',', '.') }}</span>
+                                <div
+                                    class="border-t border-[#ece5df] pt-3 flex justify-between font-bold text-[#2b2019]">
+                                    <span>Total Tagihan</span>
+                                    <span>Rp {{ number_format($grandTotal, 0, ',', '.') }}</span>
                                 </div>
-                            @endif
-
-                            @if ($totalDiscount > 0)
-                                <div class="flex justify-between text-sm text-red-500 mt-3">
-                                    <span>Total Diskon</span>
-                                    <span>- Rp {{ number_format($totalDiscount, 0, ',', '.') }}</span>
-                                </div>
-                            @endif
-
-                            <div
-                                class="border-t border-[#ece5df] mt-4 pt-4 flex justify-between font-bold text-[#2b2019]">
-                                <span>Total</span>
-                                <span>Rp {{ number_format($grandTotal, 0, ',', '.') }}</span>
                             </div>
                         </div>
 
@@ -330,14 +343,15 @@
                             </div>
                         </div>
                     </div>
-
-                    <button wire:click="processCheckout" {{ $selectedShipping ? '' : 'disabled' }}
+                    <button wire:click="processCheckout"
+                        {{ $selectedShipping && !$isProcessingCheckout ? '' : 'disabled' }}
                         wire:loading.attr="disabled"
-                        class="mt-4 w-full py-3 bg-[#c79375] text-white text-sm font-medium rounded-xl hover:bg-[#b57f62] transition disabled:opacity-50 disabled:cursor-not-allowed">
+                        class="w-full py-3 bg-[#c79375] text-white text-sm font-medium rounded-xl hover:bg-[#b57f62] transition disabled:opacity-50 disabled:cursor-not-allowed">
                         <span
                             wire:loading.remove>{{ $selectedShipping ? 'Bayar Sekarang' : 'Pilih Pengiriman Dulu' }}</span>
                         <span wire:loading>Memproses...</span>
                     </button>
+
                 </div>
             </div>
 
