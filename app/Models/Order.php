@@ -2,7 +2,10 @@
 
 namespace App\Models;
 
+use Aliziodev\Biteship\Support\HasBiteship;
 use App\Models\PromoCode;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -10,6 +13,8 @@ use Illuminate\Support\Str;
 
 class Order extends Model
 {
+
+use HasBiteship;
     protected $fillable = [
         'user_id',
         'promo_code_id',
@@ -31,6 +36,15 @@ class Order extends Model
         'city',
         'post_code',
 
+        // shipping
+        'destination_area_id',
+        'courier',
+        'shipping_service',
+        'tracking_number',
+        'shipping_status',
+        'shipped_at',
+        'completed_at',
+
         // pricing
         'subtotal',
         'delivery_fee',
@@ -45,12 +59,54 @@ class Order extends Model
     protected $casts = [
         'expires_at' => 'datetime',
         'paid_at'    => 'datetime',
+        'shipped_at' => 'datetime',
+        'completed_at' => 'datetime',
     ];
 
-    public const STATUS_PENDING   = 'pending';
-    public const STATUS_PAID      = 'paid';
-    public const STATUS_EXPIRED   = 'expired';
-    public const STATUS_CANCELLED = 'cancelled';
+    // Alamat lengkap untuk ditampilkan; kode pos tidak diulang
+    // kalau sudah termasuk di nama area Biteship.
+    protected function fullAddress(): Attribute
+    {
+        return Attribute::get(function () {
+            $parts = [$this->address, $this->city];
+
+            if ($this->post_code && ! str_contains((string) $this->city, (string) $this->post_code)) {
+                $parts[] = $this->post_code;
+            }
+
+            return collect($parts)->map(fn ($p) => trim((string) $p, ' ,'))->filter()->implode(', ');
+        });
+    }
+
+    public const STATUS_PENDING    = 'pending';
+    public const STATUS_PAID       = 'paid';
+    public const STATUS_PROCESSING = 'processing';
+    public const STATUS_SHIPPED    = 'shipped';
+    public const STATUS_COMPLETED  = 'completed';
+    public const STATUS_EXPIRED    = 'expired';
+    public const STATUS_CANCELLED  = 'cancelled';
+
+    protected static function booted(): void
+    {
+        static::updating(function (self $order): void {
+            if (! $order->isDirty('status')) {
+                return;
+            }
+
+            if ($order->status === self::STATUS_SHIPPED && ! $order->shipped_at) {
+                $order->shipped_at = now();
+            }
+
+            if ($order->status === self::STATUS_COMPLETED && ! $order->completed_at) {
+                $order->completed_at = now();
+            }
+
+            if ($order->status === self::STATUS_COMPLETED) {
+    $order->shipped_at ??= now();
+    $order->completed_at ??= now();
+}
+        });
+    }
 
     public function user(): BelongsTo
     {
@@ -70,6 +126,14 @@ class Order extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);
+    }
+
+    public function scopeWhereBiteshipOrderId(Builder $query, string $biteshipOrderId): Builder
+    {
+        return $query->whereHas(
+            'biteshipOrder',
+            fn (Builder $q) => $q->where('biteship_order_id', $biteshipOrderId)
+        );
     }
 
     public function scopePending($query)

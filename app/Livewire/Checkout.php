@@ -2,16 +2,16 @@
 
 namespace App\Livewire;
 
+use Aliziodev\Biteship\DTOs\Rate\RateRequest;
+use Aliziodev\Biteship\Facades\Biteship;
 use App\Services\CartService;
 use App\Services\CheckoutService;
 use App\Services\MidtransService;
-use App\Services\RajaOngkirService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -20,9 +20,9 @@ use Livewire\Component;
 class Checkout extends Component
 {
     // Key session untuk draft form (dipulihkan otomatis kalau user refresh).
+    protected string $pendingOrderSessionKey = 'checkout_pending_order_id';
     protected string $draftSessionKey = 'checkout_draft';
-
-    public bool $isAutoFilling = false; // true saat provinceId/cityId diisi otomatis (dari kode pos/draft), supaya updatedX() lain tidak ikut mereset
+    
 
     public bool $isProcessingCheckout = false; // Guard anti double-submit
 
@@ -32,24 +32,25 @@ class Checkout extends Component
 
     #[Locked] // Email tidak bisa diubah dari client-side apapun caranya
     public string $email = '';
+public string $address = '';
 
-    public string $address = '';
-    public string $postCode = '';
+#[Locked] public string $postCode = '';        // Blade sudah tidak punya input postCode, aman dikunci
 
-    // Checkout mode
-    public bool $isBuyNow = false;
+// Checkout mode
+#[Locked] public bool $isBuyNow = false;       // hanya diisi di mount()
 
-    // Shipping
-    public string $provinceId = '';
-    public string $cityId = '';
-    public string $courier = 'jne';
-    public ?int $selectedShipping = null;
-    public string $selectedService = '';
-    public string $selectedEtd = '';
+// Shipping
+#[Locked] public string $cityId = '';          // area_id Biteship, hanya diisi server
+#[Locked] public string $cityName = '';
+#[Locked] public string $cityPostCode = '';    // <-- yang hilang
+#[Locked] public array $areaResults = [];
+public string $areaQuery = '';                 // wire:model, jangan dikunci
+public string $courier = 'jne';                // di-set lewat $set(), jangan dikunci
+#[Locked] public ?int $selectedShipping = null;
+#[Locked] public string $selectedService = '';
+#[Locked] public string $selectedEtd = '';
+#[Locked] public array $shippingCosts = [];
 
-    public array $provinces = [];
-    public array $cities = [];
-    public array $shippingCosts = [];
 
     // Promo
     public string $promoCode = '';
@@ -71,13 +72,8 @@ class Checkout extends Component
 
         $cartService = app(CartService::class);
 
-        // Sumber kebenaran checkout mode adalah checkout_mode, bukan sekadar
-        // ada/tidaknya session buy_now (karena buy_now bisa "nyisa" dari
-        // percobaan sebelumnya).
         $this->isBuyNow = $cartService->getCheckoutMode() === 'buy_now'
             && $cartService->getBuyNowItem() !== null;
-
-        $this->provinces = app(RajaOngkirService::class)->getProvinces();
 
         $this->restoreDraft(); // Pulihkan input yang sempat diisi sebelum refresh/tutup tab
     }
@@ -85,12 +81,10 @@ class Checkout extends Component
     // Dipanggil Livewire setiap property berubah — dipakai untuk auto-save draft.
     public function updated($property): void
     {
-        if (in_array($property, ['phone', 'address', 'postCode', 'provinceId', 'cityId', 'courier'])) {
+        if (in_array($property, ['phone', 'address', 'postCode', 'cityId', 'courier'])) {
             $this->saveDraft();
         }
     }
-
-    // === DRAFT (persist form saat refresh) ===
 
     // Simpan input yang sudah diisi user ke session, supaya tidak hilang saat refresh.
     protected function saveDraft(): void
@@ -100,8 +94,9 @@ class Checkout extends Component
                 'phone' => $this->phone,
                 'address' => $this->address,
                 'postCode' => $this->postCode,
-                'provinceId' => $this->provinceId,
                 'cityId' => $this->cityId,
+                'cityName' => $this->cityName,
+                'cityPostCode' => $this->cityPostCode,
                 'courier' => $this->courier,
             ],
         ]);
@@ -119,17 +114,11 @@ class Checkout extends Component
         $this->phone = $draft['phone'] ?? '';
         $this->address = $draft['address'] ?? '';
         $this->postCode = $draft['postCode'] ?? '';
-        $this->provinceId = $draft['provinceId'] ?? '';
+        $this->cityId = $draft['cityId'] ?? '';
+        $this->cityName = $draft['cityName'] ?? '';
+        $this->cityPostCode = $draft['cityPostCode'] ?? '';
         $this->courier = $draft['courier'] ?? 'jne';
 
-        // Muat ulang daftar kota supaya dropdown Kota tidak kosong
-        // padahal provinceId sudah terisi dari draft.
-        if ($this->provinceId) {
-            $this->cities = app(RajaOngkirService::class)->getCities($this->provinceId);
-            $this->cityId = $draft['cityId'] ?? '';
-        }
-
-        // Hitung ulang ongkir kalau kota sudah terisi dari draft.
         if ($this->cityId) {
             $this->calculateShipping();
         }
@@ -144,103 +133,89 @@ class Checkout extends Component
 
     // === ALAMAT & WILAYAH ===
 
-    public function updatedPostCode(): void
+    // Satu-satunya tempat area tujuan ditetapkan, supaya state selalu konsisten.
+    protected function applyDestinationArea(array $area): void
     {
-        if (strlen($this->postCode) < 5) {
-            return; // Hanya cari kalau kode pos sudah 5 digit
+        $this->cityId = (string) $area['id'];
+        $this->cityName = (string) $area['name'];
+       $this->cityPostCode = (string) (
+    $area['postal_code']
+    ?? ($area['postal_codes'][0] ?? '')
+);
+        $this->postCode = $this->cityPostCode;
+
+        $this->areaQuery = '';
+        $this->areaResults = [];
+
+        $this->resetErrorBag(['areaQuery', 'cityId', 'postCode']);
+        $this->saveDraft();
+        $this->calculateShipping();
+    }
+
+    protected function clearDestinationArea(): void
+    {
+        $this->cityId = '';
+        $this->cityName = '';
+        $this->cityPostCode = '';
+        $this->postCode = '';
+        $this->shippingCosts = [];
+        $this->selectedShipping = null;
+        $this->selectedService = '';
+        $this->selectedEtd = '';
+        $this->saveDraft();
+    }
+
+    // Live search area tujuan berdasarkan nama kecamatan atau kode pos.
+    public function updatedAreaQuery(): void
+    {
+        $query = trim($this->areaQuery);
+        $this->resetErrorBag('areaQuery');
+
+        if (mb_strlen($query) < 3) {
+            $this->areaResults = [];
+
+            return;
         }
 
-        $this->resetErrorBag('postCode');
+        $rateLimitKey = 'search-area:' . (auth()->id() ?? request()->ip());
 
-        // Rate limit: cegah spam request ke API eksternal (RajaOngkir)
-        // lewat pemanggilan Livewire yang dimodifikasi berulang-ulang.
-        $rateLimitKey = 'search-postcode:' . (auth()->id() ?? request()->ip());
-
-        if (RateLimiter::tooManyAttempts($rateLimitKey, 20)) {
-            $this->addError('postCode', 'Terlalu banyak percobaan. Coba lagi dalam beberapa saat.');
+        if (RateLimiter::tooManyAttempts($rateLimitKey, 30)) {
+            $this->addError('areaQuery', 'Terlalu banyak pencarian. Coba lagi sebentar.');
 
             return;
         }
 
         RateLimiter::hit($rateLimitKey, 60);
 
-        $rajaOngkir = app(RajaOngkirService::class);
-        $result = $rajaOngkir->searchByPostalCode($this->postCode);
-
-        if (!$result) {
-            $this->addError('postCode', 'Kode pos tidak ditemukan. Silakan pilih Provinsi/Kota manual.');
-
-            return;
+        try {
+            $this->areaResults = collect(Biteship::maps()->areas($query))
+                ->take(8)
+                ->values()
+                ->all();
+        } catch (\Throwable $e) {
+            report($e);
+            $this->areaResults = [];
+            $this->addError('areaQuery', 'Gagal mencari area. Silakan coba lagi.');
         }
-
-        $this->isAutoFilling = true;
-
-        // domestic-destination tidak memberikan province_id/city_id,
-        // jadi dicocokkan lewat nama wilayah dari response API.
-        $province = $rajaOngkir->findProvinceByName($result['province_name']);
-
-        if (!$province) {
-            $this->isAutoFilling = false;
-            $this->addError('postCode', 'Provinsi dari kode pos tidak dapat ditemukan.');
-
-            return;
-        }
-
-        $this->provinceId = (string) $province['id'];
-        $this->cities = $rajaOngkir->getCities($this->provinceId);
-
-        $city = $rajaOngkir->findCityByName($this->provinceId, $result['city_name']);
-
-        if (!$city) {
-            $this->isAutoFilling = false;
-            $this->addError('postCode', 'Kota dari kode pos tidak dapat ditemukan.');
-
-            return;
-        }
-
-        $this->cityId = (string) $city['id'];
-        $this->isAutoFilling = false;
-
-        $this->calculateShipping();
     }
 
-    public function updatedProvinceId(): void
+    public function selectArea(string $areaId): void
     {
-        if ($this->isAutoFilling) {
+        $area = collect($this->areaResults)->firstWhere('id', $areaId);
+
+        if (! $area) {
             return;
         }
 
-        $this->cityId = '';
-        $this->cities = [];
-        $this->shippingCosts = [];
-        $this->selectedShipping = null;
-        $this->selectedService = '';
-        $this->selectedEtd = '';
-        // postCode TIDAK direset di sini kalau user pilih provinsi manual
-        // setelah auto-fill gagal — biar input yang sudah diketik tidak hilang.
-
-        if (!$this->provinceId) {
-            return;
-        }
-
-        $this->cities = app(RajaOngkirService::class)->getCities((string) $this->provinceId);
+        $this->applyDestinationArea($area);
     }
 
-    public function updatedCityId(): void
+    // Tombol "Ubah": kembali ke mode pencarian.
+    public function changeArea(): void
     {
-        if ($this->isAutoFilling) {
-            $this->calculateShipping();
-
-            return;
-        }
-
-        $city = collect($this->cities)->firstWhere('id', (int) $this->cityId);
-
-        if ($city && !empty($city['zip_code']) && $city['zip_code'] !== '0') {
-            $this->postCode = $city['zip_code']; // Auto-fill kode pos
-        }
-
-        $this->calculateShipping();
+        $this->clearDestinationArea();
+        $this->areaQuery = '';
+        $this->areaResults = [];
     }
 
     // === PENGIRIMAN ===
@@ -250,49 +225,140 @@ class Checkout extends Component
         $this->calculateShipping();
     }
 
-    public function calculateShipping(): void
-    {
-        if (!$this->cityId) {
+protected function calculateShipping(): void
+{
+    $key = 'calc-shipping:' . (auth()->id() ?? request()->ip());
+
+    if (RateLimiter::tooManyAttempts($key, 30)) {
+        $this->addError('selectedShipping', 'Terlalu banyak permintaan ongkir. Coba lagi sebentar.');
+        return;
+    }
+
+    RateLimiter::hit($key, 60);
+
+    $this->shippingCosts = [];
+    $this->selectedShipping = null;
+    $this->selectedService = '';
+    $this->selectedEtd = '';
+    $this->resetErrorBag('selectedShipping');
+
+        if (! $this->cityId || ! $this->postCode) {
             return;
         }
 
-        $this->selectedShipping = null;
-        $this->selectedService = '';
-        $this->selectedEtd = '';
+        // Hanya kurir yang terdaftar di BITESHIP_COURIER_FILTER yang boleh dipakai.
+        $allowed = $this->availableCouriers();
 
-        $this->recalculatePromoDiscount(); // Ongkir berubah/reset — diskon lama sudah tidak relevan
+        if (! in_array($this->courier, $allowed, true)) {
+            $this->courier = $allowed[0] ?? 'jne';
+        }
 
-        $weight = 500; // Default sementara, nantinya bisa dihitung dari berat produk
+        $this->recalculatePromoDiscount();
 
-        $this->shippingCosts = app(RajaOngkirService::class)->calculateShipping(
-            config('services.rajaongkir.origin_city_id'),
-            $this->cityId,
-            $weight,
-            $this->courier
-        );
+        try {
+            $request = (new RateRequest)
+                ->defaultOrigin()
+                ->destinationAreaId($this->cityId)
+                ->destinationContact($this->name ?: 'Pelanggan', $this->phone ?: '080000000000')
+                ->destinationAddress($this->address ?: $this->cityName)
+                ->couriers([$this->courier]);
+
+            foreach ($this->shippingItems() as $item) {
+                $request->addItem($item);
+            }
+
+            $response = Biteship::rates()->check($request);
+
+            $this->shippingCosts = collect($response->pricing)
+                ->map(fn ($rate) => [
+                    'service'     => (string) (data_get($rate, 'courier_service_code') ?? data_get($rate, 'type') ?? ''),
+                    'description' => (string) (data_get($rate, 'courier_service_name') ?? data_get($rate, 'courier_name') ?? ''),
+                    'etd'         => (string) (data_get($rate, 'duration') ?? data_get($rate, 'etd') ?? '-'),
+                    'cost'        => (int) data_get($rate, 'price', 0),
+                ])
+                ->filter(fn ($shipping) => $shipping['service'] !== '' && $shipping['cost'] > 0)
+                ->values()
+                ->all();
+        } catch (\Aliziodev\Biteship\Exceptions\ApiException $e) {
+            report($e);
+
+            $courierName = strtoupper($this->courier);
+
+            $this->addError('selectedShipping', str_contains($e->getMessage(), 'No courier available')
+                ? "Kurir {$courierName} tidak melayani alamat ini. Silakan pilih kurir lain."
+                : "Kurir {$courierName} sedang tidak tersedia. Silakan pilih kurir lain.");
+        } catch (\Throwable $e) {
+            report($e);
+
+            $this->addError('selectedShipping', 'Gagal menghitung ongkir. Silakan coba lagi.');
+        }
     }
 
-    public function selectShipping(int $cost, string $service, string $etd): void
+    // Susun item untuk cek ongkir dari isi keranjang / Buy Now yang sebenarnya.
+    protected function shippingItems(): array
     {
-        $this->selectedShipping = $cost;
-        $this->selectedService = $service;
-        $this->selectedEtd = $etd;
+        $cartService = app(CartService::class);
 
-        $this->recalculatePromoDiscount(); // Ongkir baru dipilih — hitung ulang diskon supaya tidak "nyangkut"
+        $items = $this->isBuyNow
+            ? collect([$cartService->getBuyNowItem()])->filter()
+            : collect($cartService->getItems());
+
+        return $items
+            ->map(fn ($item) => $this->prepareCartItemForDisplay($item))
+            ->map(fn ($item) => [
+                'name'     => $item['product_name'],
+                'value'    => (int) $item['effective_price'],
+                'weight'   => 500, // gram per pasang sendal + kotak — samakan dengan CreateBiteshipShipment
+                'quantity' => (int) $item['qty'],
+                'length'   => 30,
+                'width'    => 20,
+                'height'   => 10,
+            ])
+            ->values()
+            ->all();
     }
+
+    // Kurir yang boleh dipilih, sesuai BITESHIP_COURIER_FILTER.
+    protected function availableCouriers(): array
+    {
+        return array_values(array_filter(
+            array_map('trim', explode(',', (string) config('biteship.default_courier.filter')))
+        ));
+    }
+
+ public function selectShipping(string $service): void
+{
+    $option = collect($this->shippingCosts)->firstWhere('service', $service);
+
+    if (! $option) {
+        return;
+    }
+
+    $this->selectedShipping = (int) $option['cost'];
+    $this->selectedService = $option['service'];
+    $this->selectedEtd = $option['etd'];
+
+    $this->recalculatePromoDiscount();
+}
 
     // Format estimasi pengiriman: "0 day" -> "Same Day", "N day" -> "N hari".
     public function formatEtd(string $etd): string
     {
         $normalized = trim($etd);
 
-        if (preg_match('/^(\d+)\s*day$/i', $normalized, $matches)) {
-            $days = (int) $matches[1];
+        // Format Biteship: "1 - 2 days" atau "0 - 0 days" (same day)
+        if (preg_match('/^(\d+)\s*-\s*(\d+)\s*days?$/i', $normalized, $matches)) {
+            $min = (int) $matches[1];
+            $max = (int) $matches[2];
 
-            return $days === 0 ? 'Same Day' : $days . ' hari';
+            if ($min === 0 && $max === 0) {
+                return 'Same Day';
+            }
+
+            return $min === $max ? "{$min} hari" : "{$min}-{$max} hari";
         }
 
-        return $etd; // Fallback kalau format tidak sesuai dugaan
+        return $etd; // fallback kalau format tidak sesuai dugaan
     }
 
     // === PROMO CODE ===
@@ -417,6 +483,7 @@ class Checkout extends Component
 
             if (!$matchedShipping) {
                 $this->addError('selectedShipping', 'Layanan pengiriman tidak valid. Silakan pilih ulang.');
+                $this->dispatch('checkout-error');
 
                 return;
             }
@@ -425,24 +492,32 @@ class Checkout extends Component
 
             if ($verifiedDiscount === null) {
                 $this->addError('checkout', 'Kode promo sudah tidak berlaku, silakan cek kembali.');
+                $this->dispatch('checkout-error');
 
                 return;
             }
 
-            $order = $this->createOrder($verifiedDiscount);
+            $order = $this->findReusableOrder($verifiedDiscount);
 
-            if ($this->isBuyNow) {
-                app(CartService::class)->clearBuyNow();
+            if (!$order) {
+                $order = $this->createOrder($verifiedDiscount);
+
+                session([$this->pendingOrderSessionKey => $order->id]);
             }
 
             $snapData = app(MidtransService::class)->createSnapToken($order);
 
             $this->clearDraft();
 
-            $this->dispatch('open-midtrans-snap', token: $snapData['snap_token']);
+            $this->dispatch(
+                'open-midtrans-snap',
+                token: $snapData['snap_token'],
+                order_id: $order->order_code,
+            );
             $this->dispatch('cart-updated');
         } catch (\Exception $e) {
             $this->addError('checkout', $e->getMessage());
+            $this->dispatch('checkout-error');
         } finally {
             // Selalu reset flag, baik sukses maupun gagal, supaya user
             // bisa mencoba lagi kalau memang terjadi error.
@@ -453,28 +528,12 @@ class Checkout extends Component
     protected function checkoutRules(): array
     {
         return [
-            'name' => [
-                'required',
-                'string',
-                'min:3',
-                'max:100',
-                'regex:/^[a-zA-Z\s\.\'\-]+$/u', // Hanya huruf, spasi, titik, apostrof, strip
-            ],
-            'phone' => [
-                'required',
-                'string',
-                'regex:/^(\+62|62|0)8[1-9][0-9]{6,10}$/', // Format nomor HP Indonesia
-            ],
-            'email' => [
-                'required',
-                'string',
-                'email:rfc,dns', // Format + cek domain benar-benar punya MX record
-                'max:255',
-            ],
+            'name' => ['required', 'string', 'min:3', 'max:100', 'regex:/^[a-zA-Z\s\.\'\-]+$/u'],
+            'phone' => ['required', 'string', 'regex:/^(\+62|62|0)8[1-9][0-9]{6,10}$/'],
+            'email' => ['required', 'string', 'email:rfc,dns', 'max:255'],
             'address' => ['required', 'string', 'min:10', 'max:500'],
-            'provinceId' => ['required', 'string', Rule::in(collect($this->provinces)->pluck('id')->map(fn ($id) => (string) $id))],
-            'cityId' => ['required', 'string', Rule::in(collect($this->cities)->pluck('id')->map(fn ($id) => (string) $id))],
-            'postCode' => ['required', 'digits:5'], // Kode pos Indonesia selalu 5 digit
+            'cityId' => ['required', 'string'], // area_id dari hasil search API, bukan daftar browse — tidak perlu Rule::in
+            'postCode' => ['required', 'digits:5'],
             'selectedShipping' => ['required', 'numeric', 'min:0'],
             'selectedService' => ['required', 'string'],
         ];
@@ -492,19 +551,16 @@ class Checkout extends Component
             'email.email' => 'Format email tidak valid.',
             'address.required' => 'Alamat wajib diisi.',
             'address.min' => 'Alamat terlalu singkat, mohon lengkapi detail alamat.',
-            'provinceId.required' => 'Provinsi wajib dipilih.',
-            'provinceId.in' => 'Provinsi tidak valid.',
-            'cityId.required' => 'Kota wajib dipilih.',
-            'cityId.in' => 'Kota tidak valid.',
-            'postCode.required' => 'Kode pos wajib diisi.',
-            'postCode.digits' => 'Kode pos harus terdiri dari 5 digit angka.',
+            'cityId.required' => 'Pilih kecamatan tujuan pengiriman.',
+            'postCode.required' => 'Area yang dipilih tidak memiliki kode pos. Silakan pilih area lain.',
+            'postCode.digits' => 'Area yang dipilih tidak memiliki kode pos yang valid. Silakan pilih area lain.',
             'selectedShipping.required' => 'Pilih layanan pengiriman.',
             'selectedService.required' => 'Pilih layanan pengiriman.',
         ];
     }
 
     // Cocokkan selectedShipping ke opsi yang benar-benar dimuat dari
-    // RajaOngkir, bukan sekadar angka yang lolos validasi numeric —
+    // Biteship, bukan sekadar angka yang lolos validasi numeric —
     // mencegah manipulasi harga ongkir lewat request yang dimodifikasi.
     protected function verifyShipping(): ?array
     {
@@ -543,18 +599,97 @@ class Checkout extends Component
         }
     }
 
+    // Cek apakah ada Order pending di session yang isinya masih identik
+// dengan cart/Buy Now saat ini. Mencegah Order baru dibuat tiap klik
+// "Bayar Sekarang" (misal karena popup Midtrans sempat tidak muncul
+// dan user klik berkali-kali) — reuse Order yang sama selama kontennya
+// belum berubah.
+protected function findReusableOrder(int $verifiedDiscount): ?\App\Models\Order
+{
+    $orderId = session($this->pendingOrderSessionKey);
+
+    if (!$orderId) {
+        return null;
+    }
+
+    $order = \App\Models\Order::where('id', $orderId)
+        ->where('user_id', Auth::id())
+        ->where('status', \App\Models\Order::STATUS_PENDING)
+        ->first();
+
+    if (!$order || $order->expires_at?->isPast()) {
+        session()->forget($this->pendingOrderSessionKey);
+
+        return null;
+    }
+
+    $sameItems = $this->cartSignature() === $this->orderSignature($order);
+
+    // Bukan cuma isi cart — ongkir/kurir/diskon yang dipakai juga harus
+    // sama persis dengan yang tersimpan di Order lama. Kalau user sempat
+    // ganti kurir/promo di antara dua klik "Bayar Sekarang", Order lama
+    // tidak boleh direuse karena grand_total-nya sudah tidak relevan.
+    $samePricing = (int) $order->delivery_fee === (int) $this->selectedShipping
+        && (int) $order->discount === $verifiedDiscount
+        && $order->courier === $this->courier
+        && $order->shipping_service === $this->selectedService
+        && $order->promo_code_id === $this->promoCodeId;
+
+    if (!$sameItems || !$samePricing) {
+        app(CheckoutService::class)->releaseReservation($order);
+        session()->forget($this->pendingOrderSessionKey);
+
+        return null;
+    }
+
+    return $order;
+}
+
+// Tanda tangan item cart/Buy Now saat ini: "variantId:qty" terurut.
+protected function cartSignature(): array
+{
+    $cartService = app(CartService::class);
+
+    $items = $this->isBuyNow
+        ? ($cartService->getBuyNowItem() ? collect([$cartService->getBuyNowItem()]) : collect())
+        : $cartService->getItems();
+
+    return collect($items)
+        ->map(function ($item) {
+            $isDb = Auth::check() && !is_array($item);
+            $variantId = $isDb ? $item->product_variant_id : $item['variant_id'];
+            $qty = $isDb ? $item->quantity : $item['quantity'];
+
+            return "{$variantId}:{$qty}";
+        })
+        ->sort()
+        ->values()
+        ->all();
+}
+
+// Tanda tangan item yang sudah tersimpan di sebuah Order.
+protected function orderSignature(\App\Models\Order $order): array
+{
+    return $order->orderDetails
+        ->map(fn ($detail) => "{$detail->product_variant_id}:{$detail->quantity}")
+        ->sort()
+        ->values()
+        ->all();
+}
+
     protected function createOrder(int $verifiedDiscount)
     {
-        $city = collect($this->cities)->firstWhere('id', (int) $this->cityId);
-
         return app(CheckoutService::class)->createOrder(
             customerData: [
                 'name' => $this->name,
                 'phone' => $this->phone,
                 'email' => $this->email,
                 'address' => $this->address,
-                'city' => $city['name'] ?? $this->cityId,
+                'city' => $this->cityName,
                 'post_code' => $this->postCode,
+                'destination_area_id' => $this->cityId,
+                'courier' => $this->courier,
+                'shipping_service' => $this->selectedService,
             ],
             deliveryFee: $this->selectedShipping,
             discount: $verifiedDiscount, // Pakai hasil verifikasi ulang, bukan property langsung
@@ -673,6 +808,7 @@ class Checkout extends Component
         );
 
         return view('livewire.checkout', [
+            'couriers' => $this->availableCouriers(),
             'cartItems' => $displayData['items'],
             'itemDiscountTotal' => $displayData['itemDiscountTotal'],
             'totalQty' => $displayData['totalQty'],

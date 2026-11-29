@@ -8,12 +8,14 @@ use Illuminate\Support\Facades\Http;
 class RajaOngkirService
 {
     protected ?string $apiKey;
+   protected string $baseUrl;
 
-    protected string $baseUrl = 'https://rajaongkir.komerce.id/api/v1';
+
 
     public function __construct()
     {
         $this->apiKey = config('services.rajaongkir.api_key');
+         $this->baseUrl = config('services.rajaongkir.base_url');
     }
 
     public function getProvinces(): array

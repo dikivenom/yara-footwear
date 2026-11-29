@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Models\Order;
-use App\Models\OrderDetail;
 use App\Models\ProductVariant;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -116,11 +115,10 @@ class OrderSeeder extends Seeder
          * Status sengaja dibuat PENDING supaya bisa dites
          * menggunakan tombol "Bayar Sekarang" dan Midtrans Sandbox.
          */
-        $order = Order::updateOrCreate(
-            [
-                'order_code' => 'ORD-TEST001',
-            ],
-            [
+        $orderCode = Order::generateOrderCode();
+
+        $order = Order::create([
+                'order_code' => $orderCode,
                 'user_id' => $user->id,
                 'promo_code_id' => null,
 
@@ -128,7 +126,7 @@ class OrderSeeder extends Seeder
                 'payment_status' => 'pending',
                 'payment_type' => null,
                 'midtrans_transaction_id' => null,
-                'midtrans_order_id' => 'ORD-TEST001',
+                'midtrans_order_id' => $orderCode,
                 'payment_url' => null,
                 'paid_at' => null,
 
@@ -149,8 +147,7 @@ class OrderSeeder extends Seeder
                 // Status
                 'status' => Order::STATUS_PENDING,
                 'expires_at' => now()->addHours(2),
-            ]
-        );
+            ]);
 
         /*
          * =========================================================

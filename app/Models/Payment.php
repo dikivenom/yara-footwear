@@ -15,6 +15,7 @@ class Payment extends Model
         'payment_type',
         'midtrans_order_id',
         'midtrans_transaction_id',
+        'snap_token',
         'transaction_status',
         'fraud_status',
         'payload',

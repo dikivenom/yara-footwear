@@ -2,14 +2,16 @@
 
 namespace App\Providers;
 
+use Aliziodev\Biteship\Contracts\BiteshipClientInterface;
+use Aliziodev\Biteship\Http\MockBiteshipClient;
+use App\Listeners\MergeSessionCartOnLogin;
 use App\Services\CartService;
 use App\Services\CheckoutService;
 use App\Services\MidtransService;
-use App\Services\RajaOngkirService;
-use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Facades\Event;
+use Filament\Support\Facades\FilamentTimezone;
 use Illuminate\Auth\Events\Login;
-use App\Listeners\MergeSessionCartOnLogin;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -21,7 +23,9 @@ class AppServiceProvider extends ServiceProvider
     $this->app->singleton(CartService::class);
     $this->app->singleton(CheckoutService::class);
     $this->app->singleton(MidtransService::class);
-    $this->app->singleton(RajaOngkirService::class);
+        if (! $this->app->isProduction() && config('biteship.mock')) {
+            $this->app->bind(BiteshipClientInterface::class, MockBiteshipClient::class);
+        }
 }
 
     /**
@@ -29,6 +33,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-            Event::listen(Login::class, MergeSessionCartOnLogin::class);
+        Event::listen(Login::class, MergeSessionCartOnLogin::class);
+        FilamentTimezone::set('Asia/Jakarta');
     }
 }

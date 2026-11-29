@@ -444,18 +444,23 @@ class CartService
                 ->items()
                 ->with('productVariant.product')
                 ->get()
-                ->sum(
-                    fn ($item) =>
-                        $item->productVariant->product->price
-                        * $item->quantity
-                );
+                ->sum(function ($item) {
+                    $product = $item->productVariant->product;
+                    $price = $product->is_sale && $product->sale_price
+                        ? (int) $product->sale_price
+                        : (int) $product->price;
+
+                    return $price * (int) $item->quantity;
+                });
         }
 
         return (int) collect(
             session($this->sessionKey, [])
         )->sum(
             fn ($item) =>
-                $item['price'] * $item['quantity']
+                (!empty($item['is_sale']) && !empty($item['sale_price'])
+                    ? (int) $item['sale_price']
+                    : (int) $item['price']) * (int) $item['quantity']
         );
     }
 

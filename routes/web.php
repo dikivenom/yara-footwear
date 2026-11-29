@@ -11,6 +11,7 @@ use App\Livewire\OrderDetail;
 use App\Livewire\ProductDetail;
 use App\Livewire\ProductList;
 use App\Livewire\Sale;
+use App\Livewire\OrderTracking;
 // use App\Services\CartService;
 // use App\Services\MidtransService;
 // use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
@@ -43,12 +44,12 @@ Route::middleware(['auth', 'customer'])->group(function () {
     Route::get('/checkout', Checkout::class)->name('checkout');
     Route::get('/checkout/finish', CheckoutFinish::class)->name('checkout.finish');
     Route::get('/pesanan/{order:order_code}', OrderDetail::class)->name('orders.show');
+    Route::get('/pesanan/{order:order_code}/lacak', OrderTracking::class)->name('orders.track');
 
 });
 
 // Midtrans webhook 
 Route::post('/midtrans/callback', [MidtransWebhookController::class, 'handle'])
-    ->withoutMiddleware([\App\Http\Middleware\VerifyCsrfToken::class])
     ->name('midtrans.callback');
 
 Route::post('/logout', function () {

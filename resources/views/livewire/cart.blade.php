@@ -1,4 +1,5 @@
 <div class="bg-[#f5f5f5] min-h-screen font-poppins py-8">
+    {{-- cart.blade.php --}}
     <section class="w-[90%] md:w-[80%] max-w-5xl mx-auto">
 
         <h1 class="text-2xl font-semibold text-[#2b2019] mb-6">
@@ -33,7 +34,10 @@
 
                             $productName = $isDb ? $product->name ?? '-' : $item['product_name'];
                             $productSlug = $isDb ? $product->slug ?? $product->id : $item['product_slug'];
-                            $price = $isDb ? $product->price ?? 0 : $item['price'];
+                            $regularPrice = $isDb ? $product->price ?? 0 : $item['price'];
+                            $isSale = $isDb ? $product->is_sale ?? false : !empty($item['is_sale']);
+                            $salePrice = $isDb ? $product->sale_price ?? null : $item['sale_price'] ?? null;
+                            $price = $isSale && $salePrice ? (int) $salePrice : (int) $regularPrice;
                             $qty = $isDb ? $item->quantity : $item['quantity'];
                             $color = $isDb ? $item->productVariant->color->name ?? '-' : $item['color'];
                             $size = $isDb ? $item->productVariant->size->size ?? '-' : $item['size'];
@@ -71,6 +75,11 @@
                                     </p>
                                     <p class="text-sm font-medium text-[#8a5c44] mt-0.5">
                                         Rp {{ number_format($price, 0, ',', '.') }}
+                                        @if ($price !== (int) $regularPrice)
+                                            <span class="ml-1 text-xs font-normal text-[#9d8f84] line-through">
+                                                Rp {{ number_format($regularPrice, 0, ',', '.') }}
+                                            </span>
+                                        @endif
                                     </p>
 
                                     <div class="flex items-center justify-between mt-3">

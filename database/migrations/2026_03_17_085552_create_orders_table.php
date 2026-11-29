@@ -6,9 +6,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::create('orders', function (Blueprint $table) {
@@ -23,14 +20,12 @@ return new class extends Migration
 
             $table->string('order_code')->unique();
 
-            // payment
+            // payment (Midtrans)
             $table->string('payment_status')->default('pending');
             $table->string('payment_type')->nullable();
-
             $table->string('midtrans_transaction_id')->nullable();
             $table->string('midtrans_order_id')->nullable();
             $table->text('payment_url')->nullable();
-
             $table->timestamp('paid_at')->nullable();
 
             // customer info
@@ -41,6 +36,15 @@ return new class extends Migration
             $table->string('city');
             $table->string('post_code');
 
+            // shipping (Biteship)
+            $table->string('destination_area_id', 100)->nullable(); // area_id tujuan Biteship (mis. "IDNP9...")
+            $table->string('courier', 50)->nullable();               // kode kurir: jne, jnt, ...
+            $table->string('shipping_service', 50)->nullable();      // kode layanan: reg, yes, ...
+            $table->string('tracking_number')->nullable();           // resi, diisi dari webhook
+            $table->string('shipping_status', 50)->nullable();       // status pengiriman dari Biteship
+            $table->timestamp('shipped_at')->nullable();
+            $table->timestamp('completed_at')->nullable();
+
             // pricing
             $table->unsignedBigInteger('subtotal')->default(0);
             $table->unsignedBigInteger('delivery_fee')->default(0);
@@ -48,7 +52,7 @@ return new class extends Migration
             $table->unsignedBigInteger('grand_total')->default(0);
 
             // order status
-            $table->string('status')->default('pending');
+            $table->string('status')->default('pending');       // pending, paid, processing, shipped, completed, expired, cancelled
             $table->timestamp('expires_at')->nullable();
 
             $table->timestamps();
@@ -56,14 +60,12 @@ return new class extends Migration
             // index
             $table->index('user_id');
             $table->index('promo_code_id');
-            $table->index('status'); //Status Order (pending, processing,shipped, completed, cancelled)
-            $table->index('payment_status'); //Midtrans Status Payment (pending, success, failed, expired)
+            $table->index('status');
+            $table->index('payment_status');
+            $table->index('tracking_number');
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::dropIfExists('orders');

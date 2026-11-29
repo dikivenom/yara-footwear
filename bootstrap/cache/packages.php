@@ -1,4 +1,15 @@
 <?php return array (
+  'aliziodev/laravel-biteship' => 
+  array (
+    'aliases' => 
+    array (
+      'Biteship' => 'Aliziodev\\Biteship\\Facades\\Biteship',
+    ),
+    'providers' => 
+    array (
+      0 => 'Aliziodev\\Biteship\\BiteshipServiceProvider',
+    ),
+  ),
   'blade-ui-kit/blade-heroicons' => 
   array (
     'providers' => 

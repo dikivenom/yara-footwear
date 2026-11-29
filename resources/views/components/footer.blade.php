@@ -8,20 +8,20 @@
                 <p class="text-sm text-white/60 mb-4">Koleksi sepatu premium untuk gaya hidup modern Anda</p>
                 <div class="text-sm text-white/70 space-y-3">
                     <p class="flex items-center gap-2">
-                        <i class="fas fa-envelope text-[#c79375] w-5"></i>
+                       <img src="{{ asset('img/icon-envelope.svg') }}" class="w-4 h-4" alt="Email">
                         hello@yarafootwear.com
                     </p>
                     <p class="flex items-center gap-2">
-                        <i class="fas fa-phone text-[#c79375] w-5"></i>
+                        <img src="{{ asset('img/icon-phone.svg') }}" class="w-4 h-4" alt="Phone">
                         +62 812-3456-7890
                     </p>
                     <p class="flex items-center gap-2">
-                        <i class="fas fa-map-marker-alt text-[#c79375] w-5"></i>
+                       <img src="{{ asset('img/icon-location.svg') }}" class="w-4 h-4" alt="Location">
                         Jakarta, Indonesia
                     </p>
                     <div class="mt-3 pt-3 border-t border-white/10">
                         <p class="flex items-center gap-2 text-xs text-white/50">
-                            <i class="fas fa-clock text-[#c79375] w-5"></i>
+                          <img src="{{ asset('img/icon-clock.svg') }}" class="w-4 h-4" alt="Clock">
                             Senin - Sabtu: 09:00 - 22:00 WIB
                         </p>
                     </div>

@@ -169,6 +169,12 @@
                                 </a>
                             </li>
                             <li>
+                                <a href="{{ route('account', ['tab' => 'pesanan']) }}"
+                                    class="cursor-pointer block w-full px-3 py-2 rounded-lg hover:bg-[#faf6f2] hover:text-[#2b2019] transition-colors">
+                                    Pesanan Saya
+                                </a>
+                            </li>
+                            <li>
                                 <a href="{{ route('account', ['tab' => 'wishlist']) }}"
                                     class="cursor-pointer block w-full px-3 py-2 rounded-lg hover:bg-[#faf6f2] hover:text-[#2b2019] transition-colors">
                                     Wishlist

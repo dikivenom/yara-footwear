@@ -35,16 +35,12 @@ return [
         ],
     ],
 
-    'midtrans' => [
-        'server_key'    => env('MIDTRANS_SERVER_KEY'),
-        'client_key'    => env('MIDTRANS_CLIENT_KEY'),
-        'is_production' => env('MIDTRANS_IS_PRODUCTION', false),
+
+    'biteship' => [
+        'api_key'             => env('BITESHIP_API_KEY'),
+        'base_url'            => env('BITESHIP_BASE_URL', 'https://api.biteship.com/v1'),
+        'origin_postal_code'  => env('BITESHIP_ORIGIN_POSTAL_CODE', '16128'), // Babakan, Bogor Tengah, Kota Bogor
     ],
 
-   'rajaongkir' => [
-    'api_key'        => env('RAJAONGKIR_API_KEY'),
-    'base_url'       => env('RAJAONGKIR_BASE_URL', 'https://rajaongkir.komerce.id/api/v1'),
-    'origin_city_id' => env('RAJAONGKIR_ORIGIN_CITY_ID'),
-],
 
 ];

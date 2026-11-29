@@ -7,12 +7,13 @@ use App\Models\Order;
 use App\Models\ProductVariant;
 use App\Models\PromoCode;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class CheckoutService
 {
-    // Reservasi stok untuk order pending, dilepas otomatis kalau lewat batas ini.
-    protected const RESERVATION_MINUTES = 15;
+    // Menentukan durasi penahanan stok order pending sebelum expired.
+    protected const RESERVATION_MINUTES = 30;
 
     public function __construct(
         protected CartService $cartService
@@ -177,20 +178,39 @@ class CheckoutService
         ?int $promoCodeId,
         bool $isBuyNow = false
     ): Order {
-        if ($isBuyNow) {
-            $buyNowItem = $this->cartService->getBuyNowItem();
-            $cartItems = $buyNowItem ? collect([$buyNowItem]) : collect();
-        } else {
-            $cartItems = $this->cartService->getItems();
+        // Lock atomic per-user — mencegah dua request checkout paralel
+        // (double-click, network retry) membuat dua Order dari satu cart.
+        $lockKey = 'checkout-lock:' . (Auth::id() ?? request()->ip());
+        $lock = Cache::lock($lockKey, 15); // auto-release maksimal 15 detik
+
+        if (!$lock->get()) {
+            throw new \Exception('Checkout sedang diproses, mohon tunggu sebentar.');
         }
 
-        if ($cartItems->isEmpty()) {
-            throw new \Exception(
-                $isBuyNow ? 'Produk untuk pembelian langsung tidak ditemukan.' : 'Keranjang kosong.'
-            );
-        }
+        try {
+            $pending = Order::pending()
+                ->where('user_id', Auth::id())
+                ->where('expires_at', '>', now())
+                ->count();
 
-        return DB::transaction(function () use ($customerData, $deliveryFee, $discount, $promoCodeId, $cartItems) {
+            if ($pending >= 3) {
+                throw new \Exception('Kamu masih punya 3 pesanan menunggu pembayaran. Selesaikan atau tunggu hingga kedaluwarsa.');
+            }
+
+            if ($isBuyNow) {
+                $buyNowItem = $this->cartService->getBuyNowItem();
+                $cartItems = $buyNowItem ? collect([$buyNowItem]) : collect();
+            } else {
+                $cartItems = $this->cartService->getItems();
+            }
+
+            if ($cartItems->isEmpty()) {
+                throw new \Exception(
+                    $isBuyNow ? 'Produk untuk pembelian langsung tidak ditemukan.' : 'Keranjang kosong.'
+                );
+            }
+
+            return DB::transaction(function () use ($customerData, $deliveryFee, $discount, $promoCodeId, $cartItems) {
             // Normalisasi item jadi variant_id + quantity, urut by id untuk cegah deadlock.
             $itemsData = $cartItems
                 ->map(fn ($item) => [
@@ -245,6 +265,9 @@ class CheckoutService
                 'address' => $customerData['address'],
                 'city' => $customerData['city'],
                 'post_code' => $customerData['post_code'],
+                'destination_area_id' => $customerData['destination_area_id'] ?? null,
+                'courier' => $customerData['courier'] ?? null,
+                'shipping_service' => $customerData['shipping_service'] ?? null,
                 'subtotal' => $totals['subtotal'],
                 'delivery_fee' => $totals['delivery_fee'],
                 'discount' => $totals['discount'],
@@ -264,8 +287,11 @@ class CheckoutService
             // pembayaran sukses lewat webhook Midtrans. Buy Now juga tidak
             // perlu clear cart karena memang tidak pernah masuk Cart.
 
-            return $order;
-        });
+                return $order;
+            });
+        } finally {
+            $lock->release();
+        }
     }
 
     // Hitung subtotal dari item aktual (Cart DB, Cart session guest, atau Buy Now).
@@ -328,27 +354,26 @@ class CheckoutService
     // === RESERVATION RELEASE ===
 
     // Lepas reservasi stok untuk order yang expired/cancelled/gagal bayar.
-    public function releaseReservation(Order $order): void
-    {
-        DB::transaction(function () use ($order) {
-            // Lock order supaya release tidak dobel-jalan bersamaan.
-            $lockedOrder = Order::where('id', $order->id)->lockForUpdate()->first();
+  public function releaseReservation(
+    Order $order,
+    string $status = Order::STATUS_EXPIRED,
+    string $paymentStatus = 'expired',
+): void {
+    DB::transaction(function () use ($order, $status, $paymentStatus) {
+        $lockedOrder = Order::where('id', $order->id)->lockForUpdate()->first();
 
-            if (!$lockedOrder || $lockedOrder->status !== Order::STATUS_PENDING) {
-                return; // Sudah diproses proses lain.
-            }
+        if (! $lockedOrder || $lockedOrder->status !== Order::STATUS_PENDING) {
+            return;
+        }
 
-            $lockedOrder->load('orderDetails');
+        $lockedOrder->load('orderDetails');
 
-            foreach ($lockedOrder->orderDetails as $detail) {
-                ProductVariant::where('id', $detail->product_variant_id)
-                    ->increment('stock', $detail->quantity);
-            }
+        foreach ($lockedOrder->orderDetails as $detail) {
+            ProductVariant::where('id', $detail->product_variant_id)
+                ->increment('stock', $detail->quantity);
+        }
 
-            $lockedOrder->update([
-                'status' => Order::STATUS_EXPIRED,
-                'payment_status' => 'expired',
-            ]);
-        });
-    }
+        $lockedOrder->update(['status' => $status, 'payment_status' => $paymentStatus]);
+    });
+}
 }

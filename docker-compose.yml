@@ -7,14 +7,35 @@ services:
       args:
         UID: "${UID:-1000}"
         GID: "${GID:-1000}"
+    image: yara_app_image
     container_name: yara_app
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
     restart: unless-stopped
     working_dir: /var/www
     volumes:
       - ./storage:/var/www/storage
+      - ./.env:/var/www/.env          # <-- TAMBAHAN: agar Laravel membaca .env dari host
     networks:
       - yara_network
     depends_on:
+      - db
+      - redis
+
+  queue:                              # <-- TAMBAHAN: worker untuk Job Biteship & listener
+    image: yara_app_image
+    container_name: yara_queue
+    restart: unless-stopped
+    working_dir: /var/www
+    command: php artisan queue:work --tries=3 --timeout=90
+    volumes:
+      - ./storage:/var/www/storage
+      - ./.env:/var/www/.env
+    networks:
+      - yara_network
+    depends_on:
+      - app
       - db
       - redis
 
@@ -32,6 +53,20 @@ services:
       - yara_network
     depends_on:
       - app
+
+  ngrok:
+    image: ngrok/ngrok:latest
+    container_name: yara_ngrok
+    restart: unless-stopped
+    command: http nginx:80 --url=${NGROK_DOMAIN}
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN}
+    ports:
+      - "4040:4040"
+    networks:
+      - yara_network
+    depends_on:
+      - nginx
 
   db:
     image: postgres:17

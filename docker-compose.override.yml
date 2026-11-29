@@ -1,3 +1,12 @@
 services:
   app:
     user: "${UID:-1000}:${GID:-1000}"
+    # Development only: use host source files instead of the image's build-time copy.
+    volumes:
+      - ./:/var/www
+
+  queue:
+    # Reload application code between jobs while developing.
+    command: php artisan queue:listen --tries=3 --timeout=90
+    volumes:
+      - ./:/var/www

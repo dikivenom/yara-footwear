@@ -13,7 +13,6 @@ return new class extends Migration
             $table->string('image');
             $table->string('link')->nullable();
             $table->timestamps();
-
         });
     }
 

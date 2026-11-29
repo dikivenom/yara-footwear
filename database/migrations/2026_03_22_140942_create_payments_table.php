@@ -37,6 +37,8 @@ return new class extends Migration
 
             $table->string('midtrans_order_id')->nullable();
             $table->string('midtrans_transaction_id')->nullable();
+            $table->unique('midtrans_transaction_id');
+            $table->text('snap_token')->nullable();
             $table->string('fraud_status')->nullable(); // accept, deny
             $table->string('transaction_status')->nullable(); // settlement (settlement = pembayaran sudah BERHASIL dan DITERIMA), pending, dll 
             //settlement = pembayaran sudah BERHASIL dan DITERIMA
