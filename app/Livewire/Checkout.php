@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use Aliziodev\Biteship\DTOs\Rate\RateRequest;
 use Aliziodev\Biteship\Facades\Biteship;
+use Illuminate\Support\Facades\Cache;
 use App\Services\CartService;
 use App\Services\CheckoutService;
 use App\Services\MidtransService;
@@ -166,9 +167,10 @@ public string $courier = 'jne';                // di-set lewat $set(), jangan di
     }
 
     // Live search area tujuan berdasarkan nama kecamatan atau kode pos.
+       // Live search area tujuan berdasarkan nama kecamatan atau kode pos.
     public function updatedAreaQuery(): void
     {
-        $query = trim($this->areaQuery);
+        $query = trim((string) preg_replace('/\s+/', ' ', $this->areaQuery));
         $this->resetErrorBag('areaQuery');
 
         if (mb_strlen($query) < 3) {
@@ -188,15 +190,58 @@ public string $courier = 'jne';                // di-set lewat $set(), jangan di
         RateLimiter::hit($rateLimitKey, 60);
 
         try {
-            $this->areaResults = collect(Biteship::maps()->areas($query))
-                ->take(8)
-                ->values()
-                ->all();
+            $this->areaResults = $this->searchAreas($query);
         } catch (\Throwable $e) {
             report($e);
             $this->areaResults = [];
             $this->addError('areaQuery', 'Gagal mencari area. Silakan coba lagi.');
         }
+    }
+
+    // Pencarian bertahap: kata kunci lengkap dulu, lalu kata-kata awal
+    // saja, dengan penyaringan lokal agar tetap relevan.
+    protected function searchAreas(string $query): array
+    {
+        $tokens = explode(' ', mb_strtolower($query));
+
+        $results = $this->fetchAreas($query);
+
+        // Fallback: API kadang kosong untuk potongan kata di akhir
+        // (mis. "Bogor Teng"), padahal "Bogor" punya hasil.
+        for ($i = count($tokens) - 1; empty($results) && $i >= 1; $i--) {
+            $results = $this->fetchAreas(implode(' ', array_slice($tokens, 0, $i)));
+
+            $results = array_values(array_filter(
+                $results,
+                fn ($area) => $this->areaMatchesTokens($area, $tokens)
+            ));
+        }
+
+        return array_slice($results, 0, 8);
+    }
+
+    // Hasil pencarian di-cache singkat supaya hemat kuota API.
+    protected function fetchAreas(string $query): array
+    {
+        return Cache::remember(
+            'biteship:areas:' . md5(mb_strtolower($query)),
+            now()->addMinutes(10),
+            fn () => collect(Biteship::maps()->areas($query))->values()->all()
+        );
+    }
+
+    // Semua kata yang diketik harus ada di nama area atau kode pos.
+    protected function areaMatchesTokens(array $area, array $tokens): bool
+    {
+        $haystack = mb_strtolower(($area['name'] ?? '') . ' ' . ($area['postal_code'] ?? ''));
+
+        foreach ($tokens as $token) {
+            if ($token !== '' && ! str_contains($haystack, $token)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public function selectArea(string $areaId): void

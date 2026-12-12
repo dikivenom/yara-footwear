@@ -95,7 +95,7 @@
                     </div>
 
                     <div class="mt-10">
-                        {{ $products->links() }}
+                        {{ $products->links('components.pagination') }}
                     </div>
                     @endif
 

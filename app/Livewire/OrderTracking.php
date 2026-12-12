@@ -128,6 +128,25 @@ class OrderTracking extends Component
                     ->values()
                     ->all(),
             ];
+
+            // Sinkronkan status pesanan jika webhook Biteship sempat tertunda/terlewat
+            $updatable = [Order::STATUS_PAID, Order::STATUS_PROCESSING, Order::STATUS_SHIPPED];
+            $nextStatus = null;
+            if (in_array($this->order->status, $updatable, true)) {
+                $nextStatus = match (true) {
+                    $tracking->status->value === 'delivered' => Order::STATUS_COMPLETED,
+                    in_array($tracking->status->value, ['allocated', 'picking_up', 'picked', 'dropping_off'], true) => Order::STATUS_SHIPPED,
+                    default => null,
+                };
+            }
+
+            $this->order->biteshipOrder?->update(['biteship_status' => $tracking->status->value]);
+            $this->order->update(array_filter([
+                'shipping_status' => $tracking->status->value,
+                'status'          => $nextStatus,
+            ]));
+            $this->order->refresh();
+
             $this->trackingError = null;
         } catch (\Exception $e) {
             $this->trackingError = 'Gagal mengambil data tracking. Silakan coba lagi.';

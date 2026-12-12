@@ -59,18 +59,29 @@
             {{-- Tombol Cek Resi (hanya tampil kalau ada nomor resi) --}}
             @if ($order->tracking_number)
                 <div class="mt-4 pt-4 border-t border-[#ece5df]">
-                    <button wire:click="checkTracking" wire:loading.attr="disabled"
-                        class="cursor-pointer inline-flex items-center gap-2 px-4 py-2 bg-[#2b2019] text-white text-sm rounded-xl hover:bg-[#4d3a2f] transition disabled:opacity-50 disabled:cursor-not-allowed">
-                        <span wire:loading.remove wire:target="checkTracking">
-                            <i class="fa-solid fa-magnifying-glass mr-1"></i>
-                            Cek Status Pengiriman
-                        </span>
-                        <span wire:loading wire:target="checkTracking">
-                            <i class="fa-solid fa-spinner fa-spin mr-1"></i>
-                            Memuat...
-                        </span>
-                    </button>
-                    <p class="text-xs text-[#9d8f84] mt-1">Powered by <span class="font-medium">Biteship</span></p>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button wire:click="checkTracking" wire:loading.attr="disabled"
+                            class="cursor-pointer inline-flex items-center gap-2 px-4 py-2 bg-[#2b2019] text-white text-sm rounded-xl hover:bg-[#4d3a2f] transition disabled:opacity-50 disabled:cursor-not-allowed">
+                            <span wire:loading.remove wire:target="checkTracking">
+                                <i class="fa-solid fa-magnifying-glass mr-1"></i>
+                                Cek Status Pengiriman
+                            </span>
+                            <span wire:loading wire:target="checkTracking">
+                                <i class="fa-solid fa-spinner fa-spin mr-1"></i>
+                                Memuat...
+                            </span>
+                        </button>
+
+                        @if ($order->biteshipOrder?->biteship_order_id)
+                            <a href="https://track.biteship.com/{{ $order->biteshipOrder->biteship_order_id }}"
+                                target="_blank" rel="noopener noreferrer"
+                                class="inline-flex items-center gap-2 px-4 py-2 border border-[#e5ddd6] bg-white text-[#4d3a2f] text-sm rounded-xl hover:border-[#c79375] hover:bg-[#faf6f2] transition">
+                                <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
+                                Lacak di Biteship
+                            </a>
+                        @endif
+                    </div>
+                    <p class="text-xs text-[#9d8f84] mt-2">Powered by <span class="font-medium">Biteship</span></p>
                 </div>
             @endif
         </div>
