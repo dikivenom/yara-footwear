@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
+use Aliziodev\Biteship\Enums\OrderStatus;
+use App\Support\ShipmentStatus;
 
 class Order extends Model
 {
@@ -135,6 +137,20 @@ use HasBiteship;
             fn (Builder $q) => $q->where('biteship_order_id', $biteshipOrderId)
         );
     }
+
+    // Label status kurir dalam Bahasa Indonesia, mis. "Ditahan".
+protected function shippingStatusLabel(): Attribute
+{
+    return Attribute::get(fn () => $this->shipping_status
+        ? (OrderStatus::tryFrom($this->shipping_status)?->label() ?? $this->shipping_status)
+        : null);
+}
+
+// Pesan untuk pembeli kalau pengiriman bermasalah (ditahan, retur, dibatalkan, dst.).
+protected function shippingProblem(): Attribute
+{
+    return Attribute::get(fn () => ShipmentStatus::problemMessage($this->shipping_status));
+}
 
     public function scopePending($query)
     {

@@ -2,15 +2,17 @@
 
 namespace App\Listeners\Biteship;
 
-use Aliziodev\Biteship\Enums\OrderStatus;
 use Aliziodev\Biteship\Events\OrderStatusUpdated;
 use App\Models\Order;
+use App\Support\ShipmentStatus;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\Log;
 
 /**
  * Menyinkronkan status pengiriman dari webhook Biteship (order.status)
  * ke tabel biteship_orders dan status pesanan toko.
+ *
+ * Aturan penerjemahan status ada di App\Support\ShipmentStatus.
  */
 class SyncShipmentStatus implements ShouldQueue
 {
@@ -19,6 +21,7 @@ class SyncShipmentStatus implements ShouldQueue
     public function handle(OrderStatusUpdated $event): void
     {
         $payload = $event->payload;
+        $shipmentStatus = $payload->status->value;
 
         $order = Order::whereBiteshipOrderId($payload->order_id)->first();
 
@@ -31,36 +34,20 @@ class SyncShipmentStatus implements ShouldQueue
         }
 
         $order->biteshipOrder?->update([
-            'biteship_status' => $payload->status->value,
+            'biteship_status' => $shipmentStatus,
         ]);
 
         $order->update(array_filter([
-            'shipping_status' => $payload->status->value,
+            'shipping_status' => $shipmentStatus,
             'tracking_number' => $payload->waybill_id ?: null,
-            'status'          => $this->resolveOrderStatus($order, $payload->status),
+            'status'          => ShipmentStatus::nextOrderStatus($order->status, $shipmentStatus),
         ]));
-    }
 
-    /**
-     * Terjemahkan status Biteship ke status pesanan toko.
-     * Status hanya bergerak maju; pesanan yang sudah selesai/batal tidak diubah.
-     */
-    private function resolveOrderStatus(Order $order, OrderStatus $shipment): ?string
-    {
-        $updatable = [
-            Order::STATUS_PAID,
-            Order::STATUS_PROCESSING,
-            Order::STATUS_SHIPPED,
-        ];
-
-        if (! in_array($order->status, $updatable, true)) {
-            return null;
+        if (ShipmentStatus::problemMessage($shipmentStatus)) {
+            Log::warning('Biteship: pengiriman bermasalah, perlu dicek', [
+                'order_code'      => $order->order_code,
+                'shipping_status' => $shipmentStatus,
+            ]);
         }
-
-        return match (true) {
-            $shipment->isSuccess()   => Order::STATUS_COMPLETED,
-            $shipment->isInTransit() => Order::STATUS_SHIPPED,
-            default                  => null,
-        };
     }
 }

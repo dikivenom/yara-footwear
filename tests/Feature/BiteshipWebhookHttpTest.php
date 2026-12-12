@@ -168,3 +168,32 @@ it('tidak mengubah database kalau signature salah', function () {
 
     expect($order->fresh()->status)->toBe(Order::STATUS_PROCESSING);
 });
+
+it('menerjemahkan status in_transit dari Biteship menjadi dropping_off', function () {
+    $order = makeOrderForWebhook(Order::STATUS_PROCESSING);
+
+    postWebhook(statusBody('in_transit'))->assertOk();
+
+    expect($order->fresh())
+        ->status->toBe(Order::STATUS_SHIPPED)
+        ->shipping_status->toBe('dropping_off');
+});
+
+it('membalas 200 dan mengabaikan status yang tidak dikenal', function () {
+    $order = makeOrderForWebhook(Order::STATUS_PROCESSING);
+
+    postWebhook(statusBody('status_baru_biteship'))
+        ->assertOk()
+        ->assertJson(['ignored' => true]);
+
+    expect($order->fresh()->status)->toBe(Order::STATUS_PROCESSING);
+});
+
+it('menolak status tidak dikenal kalau signature salah', function () {
+    $order = makeOrderForWebhook(Order::STATUS_PROCESSING);
+
+    postWebhook(statusBody('status_baru_biteship'), signature: 'secret-palsu')
+        ->assertStatus(401);
+
+    expect($order->fresh()->status)->toBe(Order::STATUS_PROCESSING);
+});

@@ -41,6 +41,7 @@ return [
     'middleware' => [
         'api',
         \App\Http\Middleware\AcknowledgeBiteshipInstallation::class,
+        \App\Http\Middleware\NormalizeBiteshipStatus::class,
     ],
     'signature_key' => env('BITESHIP_WEBHOOK_SIGNATURE_KEY'),
     'signature_secret' => env('BITESHIP_WEBHOOK_SIGNATURE_SECRET'),

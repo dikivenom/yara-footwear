@@ -22,6 +22,13 @@
             </div>
         @endif
 
+        @if ($order->shipping_problem)
+            <div class="mb-4 p-4 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-800">
+                <p class="font-semibold">Status pengiriman: {{ $order->shipping_status_label }}</p>
+                <p class="mt-1">{{ $order->shipping_problem }}</p>
+            </div>
+        @endif
+
         {{-- Info pengiriman --}}
         <div class="bg-white rounded-xl border border-[#ece5df] p-5 mb-4">
             <h2 class="font-semibold text-[#2b2019] mb-4">Informasi Pengiriman</h2>
@@ -31,6 +38,10 @@
                     <span class="text-[#4d3a2f]">
                         {{ $order->courier ? strtoupper($order->courier) . ' ' . $order->shipping_service : '-' }}
                     </span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-[#9d8f84]">Status Kurir</span>
+                    <span class="text-[#4d3a2f]">{{ $order->shipping_status_label ?? 'Menunggu pemrosesan' }}</span>
                 </div>
                 <div class="flex justify-between items-center gap-3" x-data="{ copied: false }">
                     <span class="text-[#9d8f84]">Nomor Resi</span>
@@ -216,6 +227,11 @@
                                     {{ $step['at']->translatedFormat('d F Y, H:i') }} WIB
                                 </p>
                             @endif
+                            @if ($step['state'] === 'current' && $order->shipping_status_label)
+    <p class="inline-block mt-1.5 px-2 py-0.5 rounded-full bg-[#f5ede7] text-[#8a5c44] text-xs font-medium">
+        Kurir: {{ $order->shipping_status_label }}
+    </p>
+@endif
                         </div>
                     </li>
                 @endforeach
