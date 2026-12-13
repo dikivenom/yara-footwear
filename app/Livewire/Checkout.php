@@ -540,7 +540,7 @@ protected function calculateShipping(): void
             $verifiedDiscount = $this->verifyPromoDiscount();
 
             if ($verifiedDiscount === null) {
-                $this->addError('promoCode', 'Kode promo sudah tidak berlaku, silakan cek kembali.');
+                $this->addError('promoCode', 'Kode promo sudah tidak berlaku.');
                 $this->dispatch('checkout-error');
 
                 return;
