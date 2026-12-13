@@ -41,12 +41,15 @@ public string $address = '';
 #[Locked] public bool $isBuyNow = false;       // hanya diisi di mount()
 
 // Shipping
-#[Locked] public string $cityId = '';          // area_id Biteship, hanya diisi server
+#[Locked] public string $cityId = '';
 #[Locked] public string $cityName = '';
-#[Locked] public string $cityPostCode = '';    // <-- yang hilang
+#[Locked] public string $cityPostCode = '';
 #[Locked] public array $areaResults = [];
-public string $areaQuery = '';                 // wire:model, jangan dikunci
-public string $courier = 'jne';                // di-set lewat $set(), jangan dikunci
+public string $provinceName = '';
+public string $postalQuery = '';
+public string $regencyName = '';
+public string $districtName = '';
+public string $courier = 'jne';               // di-set lewat $set(), jangan dikunci
 #[Locked] public ?int $selectedShipping = null;
 #[Locked] public string $selectedService = '';
 #[Locked] public string $selectedEtd = '';
@@ -99,6 +102,9 @@ public string $courier = 'jne';                // di-set lewat $set(), jangan di
                 'cityName' => $this->cityName,
                 'cityPostCode' => $this->cityPostCode,
                 'courier' => $this->courier,
+                'provinceName' => $this->provinceName,
+'regencyName'  => $this->regencyName,
+'districtName' => $this->districtName,
             ],
         ]);
     }
@@ -118,6 +124,9 @@ public string $courier = 'jne';                // di-set lewat $set(), jangan di
         $this->cityId = $draft['cityId'] ?? '';
         $this->cityName = $draft['cityName'] ?? '';
         $this->cityPostCode = $draft['cityPostCode'] ?? '';
+        $this->provinceName = $draft['provinceName'] ?? '';
+$this->regencyName  = $draft['regencyName'] ?? '';
+$this->districtName = $draft['districtName'] ?? '';
         $this->courier = $draft['courier'] ?? 'jne';
 
         if ($this->cityId) {
@@ -133,39 +142,42 @@ public string $courier = 'jne';                // di-set lewat $set(), jangan di
     }
 
     // === ALAMAT & WILAYAH ===
+protected function applyDestinationArea(array $area): void
+{
+    $this->cityId       = (string) $area['id'];
+    $this->cityName     = (string) $area['name'];
+    $this->regencyName  = (string) ($area['administrative_division_level_2_name'] ?? '');
+    $this->districtName = (string) ($area['administrative_division_level_3_name'] ?? '');
 
-    // Satu-satunya tempat area tujuan ditetapkan, supaya state selalu konsisten.
-    protected function applyDestinationArea(array $area): void
-    {
-        $this->cityId = (string) $area['id'];
-        $this->cityName = (string) $area['name'];
-       $this->cityPostCode = (string) (
-    $area['postal_code']
-    ?? ($area['postal_codes'][0] ?? '')
-);
-        $this->postCode = $this->cityPostCode;
+    $this->cityPostCode = (string) ($area['postal_code'] ?? ($area['postal_codes'][0] ?? ''));
+    $this->postCode     = $this->cityPostCode;
+    $this->postalQuery  = $this->postalQuery ?: $this->cityPostCode;
 
-        $this->areaQuery = '';
-        $this->areaResults = [];
+    $this->areaResults = [];
 
-        $this->resetErrorBag(['areaQuery', 'cityId', 'postCode']);
-        $this->saveDraft();
-        $this->calculateShipping();
+    $this->resetErrorBag(['postalQuery', 'provinceName', 'districtName', 'cityId', 'postCode']);
+    $this->saveDraft();
+    $this->calculateShipping();
+}
+
+protected function clearDestinationArea(bool $keepText = false): void
+{
+    $this->cityId = '';
+    $this->cityName = '';
+    $this->cityPostCode = '';
+    $this->postCode = '';
+
+    if (! $keepText) {
+        $this->regencyName = '';
+        $this->districtName = '';
     }
 
-    protected function clearDestinationArea(): void
-    {
-        $this->cityId = '';
-        $this->cityName = '';
-        $this->cityPostCode = '';
-        $this->postCode = '';
-        $this->shippingCosts = [];
-        $this->selectedShipping = null;
-        $this->selectedService = '';
-        $this->selectedEtd = '';
-        $this->saveDraft();
-    }
-
+    $this->shippingCosts = [];
+    $this->selectedShipping = null;
+    $this->selectedService = '';
+    $this->selectedEtd = '';
+    $this->saveDraft();
+}
     // Live search area tujuan berdasarkan nama kecamatan atau kode pos.
        // Live search area tujuan berdasarkan nama kecamatan atau kode pos.
     public function updatedAreaQuery(): void
@@ -244,17 +256,167 @@ public string $courier = 'jne';                // di-set lewat $set(), jangan di
         return true;
     }
 
-    public function selectArea(string $areaId): void
-    {
-        $area = collect($this->areaResults)->firstWhere('id', $areaId);
+public function selectArea(string $areaId, ?array $pool = null): void
+{
+    $area = collect($pool ?? $this->areaResults)->firstWhere('id', $areaId);
 
-        if (! $area) {
-            return;
-        }
-
-        $this->applyDestinationArea($area);
+    if (! $area) {
+        return;
     }
 
+    $this->applyDestinationArea($area);
+}
+
+    // Daftar provinsi (Biteship tidak menyediakan endpoint daftar provinsi).
+protected function provinces(): array
+{
+    return [
+        'Aceh', 'Sumatera Utara', 'Sumatera Barat', 'Riau', 'Kepulauan Riau', 'Jambi',
+        'Sumatera Selatan', 'Kepulauan Bangka Belitung', 'Bengkulu', 'Lampung',
+        'DKI Jakarta', 'Banten', 'Jawa Barat', 'Jawa Tengah', 'DI Yogyakarta', 'Jawa Timur',
+        'Bali', 'Nusa Tenggara Barat', 'Nusa Tenggara Timur',
+        'Kalimantan Barat', 'Kalimantan Tengah', 'Kalimantan Selatan', 'Kalimantan Timur', 'Kalimantan Utara',
+        'Sulawesi Utara', 'Gorontalo', 'Sulawesi Tengah', 'Sulawesi Barat', 'Sulawesi Selatan', 'Sulawesi Tenggara',
+        'Maluku', 'Maluku Utara',
+        'Papua', 'Papua Barat', 'Papua Barat Daya', 'Papua Selatan', 'Papua Tengah', 'Papua Pegunungan',
+    ];
+}
+
+// Samakan penulisan provinsi ("DKI Jakarta" == "Jakarta", "DI Yogyakarta" == "Daerah Istimewa Yogyakarta").
+protected function normalizeProvince(string $name): string
+{
+    $name = mb_strtolower($name);
+    $name = preg_replace('/\b(provinsi|dki|di|daerah istimewa|daerah khusus ibukota)\b/u', '', $name);
+
+    return trim(preg_replace('/\s+/', ' ', $name));
+}
+
+protected function sameProvince(string $a, string $b): bool
+{
+    $a = $this->normalizeProvince($a);
+    $b = $this->normalizeProvince($b);
+
+    return $a !== '' && $b !== '' && (str_contains($a, $b) || str_contains($b, $a));
+}
+
+public function updatedProvinceName(): void
+{
+    $this->resolveArea();
+}
+
+public function updatedPostalQuery(): void
+{
+    $this->postalQuery = preg_replace('/\D/', '', $this->postalQuery);
+    $this->resolveArea();
+}
+
+// User mengetik Kota/Kecamatan manual: area lama dilepas, lalu cari saran baru.
+public function updatedDistrictName(): void
+{
+    $this->searchAreaByText();
+}
+
+public function updatedRegencyName(): void
+{
+    $this->searchAreaByText();
+}
+
+protected function searchAreaByText(): void
+{
+    $this->resetErrorBag(['districtName', 'postalQuery']);
+    $this->clearDestinationArea(keepText: true);
+    $this->areaResults = [];
+
+    $query = trim($this->districtName);
+
+    if (! $this->provinceName || mb_strlen($query) < 3) {
+        return;
+    }
+
+    $rateLimitKey = 'search-area:' . (auth()->id() ?? request()->ip());
+
+    if (RateLimiter::tooManyAttempts($rateLimitKey, 30)) {
+        $this->addError('districtName', 'Terlalu banyak pencarian. Coba lagi sebentar.');
+
+        return;
+    }
+
+    RateLimiter::hit($rateLimitKey, 60);
+
+    try {
+        $regency = mb_strtolower(trim($this->regencyName));
+
+        $this->areaResults = collect($this->fetchAreas($query))
+            ->filter(fn ($area) => $this->sameProvince(
+                (string) ($area['administrative_division_level_1_name'] ?? ''),
+                $this->provinceName
+            ))
+            ->filter(fn ($area) => $regency === '' || str_contains(
+                mb_strtolower((string) ($area['administrative_division_level_2_name'] ?? '')),
+                $regency
+            ))
+            ->take(8)
+            ->values()
+            ->all();
+    } catch (\Throwable $e) {
+        report($e);
+        $this->addError('districtName', 'Gagal mencari area. Silakan coba lagi.');
+    }
+}
+
+// Kode pos (5 digit) + provinsi => cari area di Biteship, saring sesuai provinsi.
+protected function resolveArea(): void
+{
+    $this->resetErrorBag(['postalQuery', 'provinceName']);
+    $this->clearDestinationArea();
+    $this->areaResults = [];
+
+    if (! $this->provinceName || strlen($this->postalQuery) !== 5) {
+        return;
+    }
+
+    if (! in_array($this->provinceName, $this->provinces(), true)) {
+        $this->addError('provinceName', 'Provinsi tidak valid.');
+
+        return;
+    }
+
+    try {
+        $matches = collect($this->fetchAreas($this->postalQuery))
+            ->filter(function ($area) {
+                $zips = array_filter([$area['postal_code'] ?? null, ...($area['postal_codes'] ?? [])]);
+
+                return in_array($this->postalQuery, array_map('strval', $zips), true)
+                    && $this->sameProvince(
+                        (string) ($area['administrative_division_level_1_name'] ?? ''),
+                        $this->provinceName
+                    );
+            })
+            ->values()
+            ->all();
+    } catch (\Throwable $e) {
+        report($e);
+        $this->addError('postalQuery', 'Gagal mencari area. Silakan coba lagi.');
+
+        return;
+    }
+
+    if (empty($matches)) {
+        $this->addError('postalQuery', 'Kode pos tidak ditemukan di provinsi ini.');
+
+        return;
+    }
+
+    if (count($matches) === 1) {
+        $this->selectArea((string) $matches[0]['id'], $matches);
+
+        return;
+    }
+
+    // Satu kode pos mencakup beberapa kecamatan: user memilih di dropdown Kecamatan.
+    $this->areaResults = $matches;
+    $this->regencyName = (string) ($matches[0]['administrative_division_level_2_name'] ?? '');
+}
     // Tombol "Ubah": kembali ke mode pencarian.
     public function changeArea(): void
     {
@@ -362,6 +524,8 @@ protected function calculateShipping(): void
             ->values()
             ->all();
     }
+
+    
 
     // Kurir yang boleh dipilih, sesuai BITESHIP_COURIER_FILTER.
     protected function availableCouriers(): array
@@ -600,7 +764,7 @@ protected function calculateShipping(): void
             'email.email' => 'Format email tidak valid.',
             'address.required' => 'Alamat wajib diisi.',
             'address.min' => 'Alamat terlalu singkat, mohon lengkapi detail alamat.',
-            'cityId.required' => 'Pilih kecamatan tujuan pengiriman.',
+            'cityId.required' => 'Pilih kecamatan dari daftar saran agar ongkir bisa dihitung.',
             'postCode.required' => 'Area yang dipilih tidak memiliki kode pos. Silakan pilih area lain.',
             'postCode.digits' => 'Area yang dipilih tidak memiliki kode pos yang valid. Silakan pilih area lain.',
             'selectedShipping.required' => 'Pilih layanan pengiriman.',
@@ -734,7 +898,7 @@ protected function orderSignature(\App\Models\Order $order): array
                 'phone' => $this->phone,
                 'email' => $this->email,
                 'address' => $this->address,
-                'city' => $this->cityName,
+                'city' => $this->regencyName ?: $this->cityName,
                 'post_code' => $this->postCode,
                 'destination_area_id' => $this->cityId,
                 'courier' => $this->courier,
@@ -857,6 +1021,7 @@ protected function orderSignature(\App\Models\Order $order): array
         );
 
         return view('livewire.checkout', [
+            'provinces' => $this->provinces(),
             'couriers' => $this->availableCouriers(),
             'cartItems' => $displayData['items'],
             'itemDiscountTotal' => $displayData['itemDiscountTotal'],
