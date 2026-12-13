@@ -410,6 +410,8 @@ protected function calculateShipping(): void
 
     public function applyPromoCode(): void
     {
+        $this->resetErrorBag('promoCode');
+
         $rateLimitKey = 'apply-promo:' . (auth()->id() ?? request()->ip());
 
         if (RateLimiter::tooManyAttempts($rateLimitKey, 5)) {
@@ -445,6 +447,7 @@ protected function calculateShipping(): void
 
     public function removePromo(): void
     {
+        $this->resetErrorBag('promoCode');
         $this->promoCode = '';
         $this->resetPromoState('');
     }
@@ -516,6 +519,7 @@ protected function calculateShipping(): void
             return; // Guard anti double-submit
         }
 
+        $this->resetErrorBag('promoCode');
         $this->validate($this->checkoutRules(), $this->checkoutMessages());
 
         // Set flag SETELAH validasi lolos, supaya kalau validasi gagal,
@@ -536,7 +540,7 @@ protected function calculateShipping(): void
             $verifiedDiscount = $this->verifyPromoDiscount();
 
             if ($verifiedDiscount === null) {
-                $this->addError('checkout', 'Kode promo sudah tidak berlaku, silakan cek kembali.');
+                $this->addError('promoCode', 'Kode promo sudah tidak berlaku, silakan cek kembali.');
                 $this->dispatch('checkout-error');
 
                 return;

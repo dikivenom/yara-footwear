@@ -71,7 +71,7 @@
                                 {{-- Area tujuan: satu kolom pencarian, berubah jadi kartu setelah dipilih --}}
                                 <div>
                                     <label class="block text-xs font-medium text-[#4d3a2f] mb-1"> Kode Pos
-                                        </label>
+                                    </label>
 
                                     @if ($cityId)
                                         <div
@@ -232,6 +232,9 @@
 
                                     </button>
                                 </div>
+                                @error('promoCode')
+                                    <p data-promo-error class="text-[#DE2C52] text-xs mt-2">{{ $message }}</p>
+                                @enderror
                             @else
                                 <form wire:submit="applyPromoCode" class="flex flex-col gap-y-5 sm:flex-row sm:gap-2">
                                     <input wire:model="promoCode" type="text"
@@ -309,6 +312,17 @@
                                             <span>Total Harga ({{ $totalQty }} pcs)</span>
                                             <span>Rp {{ number_format($originalTotal, 0, ',', '.') }}</span>
                                         </div>
+                                        @if ($promoApplied && $productDiscount > 0)
+                                            <div class="{{ $discountRowClass }}">
+                                                <span class="inline-flex items-center gap-1">
+                                                    Diskon Voucher
+                                                    <img src="{{ asset('img/icon-sale.svg') }}" alt=""
+                                                        class="w-4 h-4">
+                                                </span>
+                                                <span class="whitespace-nowrap">- Rp
+                                                    {{ number_format($productDiscount, 0, ',', '.') }}</span>
+                                            </div>
+                                        @endif
                                         @if ($selectedShipping !== null)
                                             @if ($isFreeShipping)
                                                 <div class="flex justify-between text-sm">
@@ -385,7 +399,8 @@
                                 </div>
                             </div>
                             @if ($errors->any())
-                                <p class="text-xs text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2 text-center">
+                                <p
+                                    class="text-xs text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2 text-center">
                                     Ada data yang belum lengkap atau tidak valid. Periksa ulang.
                                 </p>
                             @endif
@@ -438,20 +453,26 @@
                 window.addEventListener('open-midtrans-snap', window.__onSnap);
 
                 // Auto-scroll dan fokus ke field error pertama saat validasi checkout gagal
-                (function () {
+                (function() {
                     const scrollToFirstError = () => {
                         requestAnimationFrame(() => {
                             const fieldError = document.querySelector('[data-field-error]');
+                            const promoError = document.querySelector('[data-promo-error]');
                             const bannerError = document.querySelector('[data-checkout-error]');
-                            const target = fieldError ?? bannerError;
+                            const target = promoError ?? fieldError ?? bannerError;
                             if (!target) return;
 
                             const wrapper = fieldError?.parentElement;
                             const input = wrapper?.querySelector('input, textarea, select');
 
-                            (input ?? target).scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            (input ?? target).scrollIntoView({
+                                behavior: 'smooth',
+                                block: 'center'
+                            });
                             if (input && !input.disabled && !input.readOnly) {
-                                input.focus({ preventScroll: true });
+                                input.focus({
+                                    preventScroll: true
+                                });
                             }
                         });
                     };
@@ -464,7 +485,10 @@
                         if (window.__checkoutErrorHookRegistered) return;
                         window.__checkoutErrorHookRegistered = true;
 
-                        Livewire.hook('commit', ({ commit, succeed }) => {
+                        Livewire.hook('commit', ({
+                            commit,
+                            succeed
+                        }) => {
                             const isCheckoutSubmit = commit.calls?.some(c => c.method === 'processCheckout');
                             if (!isCheckoutSubmit) return;
 
