@@ -20,7 +20,7 @@
     x-transition:leave-start="opacity-100"
     x-transition:leave-end="opacity-0"
     role="status" aria-live="polite"
-    class="fixed bottom-5 right-5 z-[60] flex items-center gap-3 rounded-xl border border-[#ece5df] bg-white px-4 py-3 shadow-lg font-poppins">
+    class="fixed bottom-5 right-5 z-60 flex items-center gap-3 rounded-xl border border-[#ece5df] bg-white px-4 py-3 shadow-lg font-poppins">
 
     <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EB94B7] text-white">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
