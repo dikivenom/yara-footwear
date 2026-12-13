@@ -1,5 +1,5 @@
 <div class="relative group w-full min-w-0">
-
+{{-- carousel-card.blade.php --}}
     <a href="{{ route('products.show', $product->slug ?? $product->id) }}" class="block w-full">
 
         <div class="w-full min-w-0 bg-white rounded-xl hover:shadow-md transition-shadow duration-300">
