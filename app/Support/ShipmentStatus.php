@@ -40,7 +40,7 @@ class ShipmentStatus
         'on_hold'           => 'Pengiriman sedang ditahan oleh kurir karena ada kendala. Kami memantau perkembangannya. Hubungi kami jika berlangsung lama.',
         'return_in_transit' => 'Paket sedang dalam perjalanan kembali ke toko.',
         'returned'          => 'Paket sudah dikembalikan ke toko. Hubungi kami untuk pengiriman ulang atau pengembalian dana.',
-        'rejected'          => 'Paket ditolak oleh penerima. Hubungi kami untuk bantuan.',
+        'rejected'          => 'Permintaan pengiriman ditolak oleh admin, bukan oleh pembeli atau kurir. Hubungi kami untuk bantuan.',
         'disposed'          => 'Paket dimusnahkan oleh kurir. Hubungi kami untuk bantuan.',
         'courier_not_found' => 'Kurir belum ditemukan. Kami akan mengatur ulang pengiriman.',
         'cancelled'         => 'Pengiriman dibatalkan. Hubungi kami untuk bantuan.',

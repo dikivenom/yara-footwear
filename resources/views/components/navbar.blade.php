@@ -22,7 +22,7 @@
                 </label>
 
                 <a href="/" class="flex items-center ps-2.5">
-                    <img src="{{ asset('img/yara-icon.png') }}" class="hidden sm:block h-6 me-3" alt="Yara Logo" />
+                    <img src="{{ asset('img/yara-icon-white.png') }}" class="hidden sm:block h-6 me-3" alt="Yara Logo" />
                     <span class="hidden self-center text-lg text-white font-semibold whitespace-nowrap">Yara
                         Footwear</span>
                 </a>

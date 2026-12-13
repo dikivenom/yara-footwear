@@ -20,7 +20,8 @@ use App\Http\Controllers\ShippingLabelController;
 // use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
-
+use App\Livewire\PrivacyPolicy;
+use App\Livewire\TermsOfService;
 
 // Route::group(['middleware' => 'guest'], function(){
 
@@ -38,6 +39,8 @@ Route::get('/kategori/{category:slug}', CategoryDetail::class)->name('categories
 Route::get('/sale', Sale::class)->name('sale');
 Route::get('/akun', Account::class)->name('account');
 Route::get('/keranjang', Cart::class)->name('cart');
+Route::get('/kebijakan-privasi', PrivacyPolicy::class)->name('privacy');
+Route::get('/syarat-ketentuan', TermsOfService::class)->name('terms');
 
 
 // Auth + customer only
