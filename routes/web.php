@@ -12,6 +12,8 @@ use App\Livewire\ProductDetail;
 use App\Livewire\ProductList;
 use App\Livewire\Sale;
 use App\Livewire\OrderTracking;
+use App\Http\Controllers\OrderLabelController;
+use App\Http\Controllers\ShippingLabelController;
 // use App\Services\CartService;
 // use App\Services\MidtransService;
 // use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
@@ -60,3 +62,12 @@ Route::post('/logout', function () {
 
     return redirect('/');
 })->middleware('auth')->name('logout');
+
+
+Route::get('/cetak-label/{order:order_code}', OrderLabelController::class)
+    ->middleware('signed')
+    ->name('orders.label');
+
+Route::get('/pesanan/{order:order_code}/cetak-resi', ShippingLabelController::class)
+    ->middleware('signed')
+    ->name('orders.shipping-label');

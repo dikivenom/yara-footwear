@@ -2,7 +2,7 @@
 
 namespace App\Filament\Resources\Orders\Tables;
 
-use Aliziodev\Biteship\Facades\Biteship;
+use App\Filament\Resources\Orders\Actions\DownloadBiteshipLabelAction;
 use App\Jobs\CreateBiteshipShipment;
 use App\Models\Order;
 use Filament\Actions\Action;
@@ -12,12 +12,15 @@ use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class OrdersTable
 {
     public static function configure(Table $table): Table
     {
         return $table
+            // Hindari query berulang per baris untuk pengecekan order Biteship.
+            ->modifyQueryUsing(fn (Builder $query) => $query->with('biteshipOrder'))
             ->defaultSort('created_at', 'desc')
             ->columns([
                 TextColumn::make('order_code')
@@ -116,41 +119,7 @@ class OrdersTable
                                 ->send();
                         }
                     }),
-                Action::make('label')
-                    ->label('Cetak Label')
-                    ->icon('heroicon-o-printer')
-                    ->visible(fn (Order $record) => $record->biteshipOrder !== null)
-                    ->action(function (Order $record) {
-                        try {
-                            $raw = $record->biteshipOrder->raw_response ?? [];
-
-                            // Package aliziodev/laravel-biteship mengharapkan cash_on_delivery berupa int,
-                            // sedangkan API Biteship mengembalikan array ['amount' => ..., 'fee' => ...].
-                            $cod = data_get($raw, 'destination.cash_on_delivery');
-                            if (is_array($cod)) {
-                                data_set($raw, 'destination.cash_on_delivery', (int) ($cod['amount'] ?? 0));
-                            }
-
-                            if ($record->tracking_number && ! data_get($raw, 'courier.waybill_id')) {
-                                data_set($raw, 'courier.waybill_id', $record->tracking_number);
-                            }
-
-                            $label = Biteship::label()->fromRaw($raw);
-                            $html = Biteship::label()->render($label);
-
-                            return response()->streamDownload(
-                                fn () => print($html),
-                                "label-{$record->order_code}.html",
-                                ['Content-Type' => 'text/html; charset=UTF-8']
-                            );
-                        } catch (\Throwable $e) {
-                            Notification::make()
-                                ->title('Gagal mencetak label')
-                                ->body($e->getMessage())
-                                ->danger()
-                                ->send();
-                        }
-                    }),
+                                DownloadBiteshipLabelAction::make(),
             ]);
         // Bulk delete dihapus: order tidak boleh dihapus massal
         // karena terkait stok dan data pembayaran.
