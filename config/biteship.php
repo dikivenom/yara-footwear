@@ -47,6 +47,8 @@ return [
     'signature_secret' => env('BITESHIP_WEBHOOK_SIGNATURE_SECRET'),
 ],
 
+'label_api' => env('BITESHIP_LABEL_API', false),
+
     /*
      * =========================================================================
      * 3. ORIGIN PENGIRIMAN (DEFAULT)

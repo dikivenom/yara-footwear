@@ -21,10 +21,11 @@ class PrintLabelAction extends Action
     {
         parent::setUp();
 
-        $this->label('Label Toko')
+     $this->label(config('biteship.label_api') ? 'Label Toko' : 'Cetak Resi')
             ->icon('heroicon-o-printer')
             ->color('gray')
-            ->visible(fn (Order $record): bool => $record->biteshipOrder !== null)
+            ->visible(fn (Order $record): bool => $record->biteshipOrder !== null
+    && filled($record->tracking_number))    
             ->url(fn (Order $record): string => URL::temporarySignedRoute(
                 'orders.label',
                 now()->addHour(),

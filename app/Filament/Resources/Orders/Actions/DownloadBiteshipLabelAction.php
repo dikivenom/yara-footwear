@@ -20,8 +20,9 @@ class DownloadBiteshipLabelAction extends Action
 		$this->label('Cetak Resi')
 			->icon('heroicon-o-printer')
 			->color('primary')
-			->visible(fn (Order $record): bool => $record->biteshipOrder !== null
-				&& filled($record->tracking_number))
+		->visible(fn (Order $record): bool => config('biteship.label_api')
+    && $record->biteshipOrder !== null
+    && filled($record->tracking_number))
 			->url(fn (Order $record): string => URL::temporarySignedRoute(
 				'orders.shipping-label',
 				now()->addHour(),
