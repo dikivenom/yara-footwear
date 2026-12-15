@@ -40,6 +40,8 @@ use HasBiteship;
 
         // shipping
         'destination_area_id',
+        'destination_latitude',
+        'destination_longitude',
         'courier',
         'shipping_service',
         'tracking_number',

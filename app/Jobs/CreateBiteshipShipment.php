@@ -107,6 +107,16 @@ class CreateBiteshipShipment implements ShouldQueue, ShouldBeUnique
             ->courier((string) $order->courier, (string) $order->shipping_service)
             ->referenceId($order->order_code);
 
+        $originLat = config('biteship.default_origin.latitude');
+        $originLng = config('biteship.default_origin.longitude');
+        if ($originLat !== null && $originLng !== null && $originLat !== '' && $originLng !== '') {
+            $request->originCoordinate((float) $originLat, (float) $originLng);
+        }
+
+        if ($order->destination_latitude !== null && $order->destination_longitude !== null) {
+            $request->destinationCoordinate((float) $order->destination_latitude, (float) $order->destination_longitude);
+        }
+
         foreach ($order->orderDetails as $detail) {
             $request->addItem([
                 'name'     => $detail->product?->name ?? 'Sendal',

@@ -266,6 +266,8 @@ class CheckoutService
                 'city' => $customerData['city'],
                 'post_code' => $customerData['post_code'],
                 'destination_area_id' => $customerData['destination_area_id'] ?? null,
+                'destination_latitude' => $customerData['destination_latitude'] ?? null,
+                'destination_longitude' => $customerData['destination_longitude'] ?? null,
                 'courier' => $customerData['courier'] ?? null,
                 'shipping_service' => $customerData['shipping_service'] ?? null,
                 'subtotal' => $totals['subtotal'],

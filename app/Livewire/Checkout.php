@@ -54,6 +54,8 @@ public string $courier = 'jne';               // di-set lewat $set(), jangan dik
 #[Locked] public string $selectedService = '';
 #[Locked] public string $selectedEtd = '';
 #[Locked] public array $shippingCosts = [];
+public ?float $destinationLat = null;
+public ?float $destinationLng = null;
 
 
     // Promo
@@ -85,7 +87,7 @@ public string $courier = 'jne';               // di-set lewat $set(), jangan dik
     // Dipanggil Livewire setiap property berubah — dipakai untuk auto-save draft.
     public function updated($property): void
     {
-        if (in_array($property, ['phone', 'address', 'postCode', 'cityId', 'courier'])) {
+        if (in_array($property, ['phone', 'address', 'postCode', 'postalQuery', 'cityId', 'courier'])) {
             $this->saveDraft();
         }
     }
@@ -98,13 +100,16 @@ public string $courier = 'jne';               // di-set lewat $set(), jangan dik
                 'phone' => $this->phone,
                 'address' => $this->address,
                 'postCode' => $this->postCode,
+                'postalQuery' => $this->postalQuery,
                 'cityId' => $this->cityId,
                 'cityName' => $this->cityName,
                 'cityPostCode' => $this->cityPostCode,
                 'courier' => $this->courier,
                 'provinceName' => $this->provinceName,
-'regencyName'  => $this->regencyName,
-'districtName' => $this->districtName,
+                'regencyName'  => $this->regencyName,
+                'districtName' => $this->districtName,
+                'destinationLat' => $this->destinationLat,
+                'destinationLng' => $this->destinationLng,
             ],
         ]);
     }
@@ -121,12 +126,15 @@ public string $courier = 'jne';               // di-set lewat $set(), jangan dik
         $this->phone = $draft['phone'] ?? '';
         $this->address = $draft['address'] ?? '';
         $this->postCode = $draft['postCode'] ?? '';
+        $this->postalQuery = $draft['postalQuery'] ?? '';
         $this->cityId = $draft['cityId'] ?? '';
         $this->cityName = $draft['cityName'] ?? '';
         $this->cityPostCode = $draft['cityPostCode'] ?? '';
         $this->provinceName = $draft['provinceName'] ?? '';
 $this->regencyName  = $draft['regencyName'] ?? '';
 $this->districtName = $draft['districtName'] ?? '';
+        $this->destinationLat = isset($draft['destinationLat']) ? (float) $draft['destinationLat'] : null;
+        $this->destinationLng = isset($draft['destinationLng']) ? (float) $draft['destinationLng'] : null;
         $this->courier = $draft['courier'] ?? 'jne';
 
         if ($this->cityId) {
@@ -151,7 +159,7 @@ protected function applyDestinationArea(array $area): void
 
     $this->cityPostCode = (string) ($area['postal_code'] ?? ($area['postal_codes'][0] ?? ''));
     $this->postCode     = $this->cityPostCode;
-    $this->postalQuery  = $this->postalQuery ?: $this->cityPostCode;
+    $this->postalQuery  = $this->cityPostCode ?: $this->postalQuery;
 
     $this->areaResults = [];
 
@@ -256,9 +264,9 @@ protected function clearDestinationArea(bool $keepText = false): void
         return true;
     }
 
-public function selectArea(string $areaId, ?array $pool = null): void
+public function selectArea(string $areaId): void
 {
-    $area = collect($pool ?? $this->areaResults)->firstWhere('id', $areaId);
+    $area = collect($this->areaResults)->firstWhere('id', $areaId);
 
     if (! $area) {
         return;
@@ -287,8 +295,13 @@ protected function normalizeProvince(string $name): string
 {
     $name = mb_strtolower($name);
     $name = preg_replace('/\b(provinsi|dki|di|daerah istimewa|daerah khusus ibukota)\b/u', '', $name);
+    $name = trim(preg_replace('/\s+/', ' ', $name));
 
-    return trim(preg_replace('/\s+/', ' ', $name));
+    return match ($name) {
+        'kepulauan bangka belitung', 'bangka belitung' => 'bangka belitung',
+        'nanggroe aceh darussalam', 'aceh' => 'aceh',
+        default => $name,
+    };
 }
 
 protected function sameProvince(string $a, string $b): bool
@@ -296,7 +309,7 @@ protected function sameProvince(string $a, string $b): bool
     $a = $this->normalizeProvince($a);
     $b = $this->normalizeProvince($b);
 
-    return $a !== '' && $b !== '' && (str_contains($a, $b) || str_contains($b, $a));
+    return $a !== '' && $b !== '' && $a === $b;
 }
 
 public function updatedProvinceName(): void
@@ -408,7 +421,7 @@ protected function resolveArea(): void
     }
 
     if (count($matches) === 1) {
-        $this->selectArea((string) $matches[0]['id'], $matches);
+        $this->applyDestinationArea($matches[0]);
 
         return;
     }
@@ -462,6 +475,12 @@ protected function calculateShipping(): void
 
         $this->recalculatePromoDiscount();
 
+        if ($this->courier === 'gojek' && ($this->destinationLat === null || $this->destinationLng === null)) {
+            $this->addError('selectedShipping', 'Kurir Gojek membutuhkan titik lokasi tujuan. Silakan pilih titik di peta atau gunakan lokasi saat ini.');
+
+            return;
+        }
+
         try {
             $request = (new RateRequest)
                 ->defaultOrigin()
@@ -469,6 +488,10 @@ protected function calculateShipping(): void
                 ->destinationContact($this->name ?: 'Pelanggan', $this->phone ?: '080000000000')
                 ->destinationAddress($this->address ?: $this->cityName)
                 ->couriers([$this->courier]);
+
+            if ($this->destinationLat !== null && $this->destinationLng !== null) {
+                $request->destinationCoordinate($this->destinationLat, $this->destinationLng);
+            }
 
             foreach ($this->shippingItems() as $item) {
                 $request->addItem($item);
@@ -533,6 +556,14 @@ protected function calculateShipping(): void
         return array_values(array_filter(
             array_map('trim', explode(',', (string) config('biteship.default_courier.filter')))
         ));
+    }
+
+    public function setDestinationCoordinate(float $lat, float $lng): void
+    {
+        $this->destinationLat = round($lat, 7);
+        $this->destinationLng = round($lng, 7);
+        $this->saveDraft();
+        $this->calculateShipping();
     }
 
  public function selectShipping(string $service): void
@@ -901,6 +932,8 @@ protected function orderSignature(\App\Models\Order $order): array
                 'city' => $this->regencyName ?: $this->cityName,
                 'post_code' => $this->postCode,
                 'destination_area_id' => $this->cityId,
+                'destination_latitude' => $this->destinationLat,
+                'destination_longitude' => $this->destinationLng,
                 'courier' => $this->courier,
                 'shipping_service' => $this->selectedService,
             ],

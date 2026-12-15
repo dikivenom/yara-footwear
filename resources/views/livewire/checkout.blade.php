@@ -170,6 +170,7 @@
                             @foreach ([
         'jne' => 'img/logo-jne.png',
         'jnt' => 'img/logo-jnt-2.png',
+        'gojek' => 'img/logo-gojek.svg',
     ] as $value => $logo)
                                 <button type="button" wire:click="$set('courier', '{{ $value }}')"
                                     class="cursor-pointer flex items-center justify-center h-14 w-24 px-3 py-2 rounded-xl border transition bg-white
@@ -182,6 +183,34 @@
                         <p class="text-xs text-[#9d8f84] mt-2">Didukung oleh <span class="font-medium">Biteship</span> —
                             ongkir real-time.</p>
                     </div>
+
+                    {{-- Pin Lokasi (wajib untuk kurir on-demand seperti Gojek) --}}
+                    @if ($courier === 'gojek')
+                        <div class="mb-4 p-3.5 rounded-xl border border-[#ece5df] bg-[#faf6f2]">
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                                <div>
+                                    <p class="text-xs font-medium text-[#2b2019]">Titik Lokasi Tujuan (Wajib untuk Gojek)</p>
+                                    <p class="text-[11px] text-[#9d8f84]">
+                                        @if ($destinationLat && $destinationLng)
+                                            Koordinat terpilih: {{ $destinationLat }}, {{ $destinationLng }}
+                                        @else
+                                            Klik di peta atau gunakan GPS untuk menentukan titik pengantaran.
+                                        @endif
+                                    </p>
+                                </div>
+                                <button type="button" onclick="window.__useCurrentLocation && window.__useCurrentLocation()"
+                                    class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2b2019] text-white text-xs hover:bg-[#4d3a2f] transition">
+                                    <i class="fa-solid fa-location-crosshairs"></i>
+                                    Gunakan Lokasi Saya
+                                </button>
+                            </div>
+                            <div wire:ignore id="gojek-map"
+                                data-lat="{{ $destinationLat ?? config('biteship.default_origin.latitude', -6.5971) }}"
+                                data-lng="{{ $destinationLng ?? config('biteship.default_origin.longitude', 106.806) }}"
+                                class="w-full h-52 rounded-xl border border-[#e5ddd6] z-0"></div>
+                            <p id="gojek-map-status" class="text-[11px] text-[#8a5c44] mt-1.5 hidden"></p>
+                        </div>
+                    @endif
 
                     {{-- Pilihan layanan --}}
                     <div wire:loading
@@ -516,6 +545,116 @@
                 registerHook();
             } else {
                 document.addEventListener('livewire:init', registerHook);
+            }
+        })();
+
+        // Peta Leaflet untuk pilih titik koordinat Gojek
+        (function () {
+            let mapInstance = null;
+            let markerInstance = null;
+
+            const ensureLeaflet = (cb) => {
+                if (window.L) return cb();
+
+                if (!document.getElementById('leaflet-css')) {
+                    const link = document.createElement('link');
+                    link.id = 'leaflet-css';
+                    link.rel = 'stylesheet';
+                    link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+                    document.head.appendChild(link);
+                }
+
+                if (!document.getElementById('leaflet-js')) {
+                    const script = document.createElement('script');
+                    script.id = 'leaflet-js';
+                    script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+                    script.onload = cb;
+                    document.body.appendChild(script);
+                }
+            };
+
+            const setPoint = (lat, lng, updateLivewire = true) => {
+                if (markerInstance) {
+                    markerInstance.setLatLng([lat, lng]);
+                }
+                if (mapInstance) {
+                    mapInstance.setView([lat, lng], 15);
+                }
+                if (updateLivewire) {
+                    const el = document.getElementById('gojek-map');
+                    const compEl = el?.closest('[wire\\:id]');
+                    if (compEl && window.Livewire) {
+                        window.Livewire.find(compEl.getAttribute('wire:id'))
+                            ?.call('setDestinationCoordinate', lat, lng);
+                    }
+                }
+            };
+
+            const initMap = () => {
+                const container = document.getElementById('gojek-map');
+                if (!container || container.dataset.initialized === '1') return;
+
+                ensureLeaflet(() => {
+                    if (container.dataset.initialized === '1') return;
+                    container.dataset.initialized = '1';
+
+                    const startLat = parseFloat(container.dataset.lat) || -6.5971;
+                    const startLng = parseFloat(container.dataset.lng) || 106.806;
+
+                    mapInstance = L.map(container).setView([startLat, startLng], 14);
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        attribution: '&copy; OpenStreetMap'
+                    }).addTo(mapInstance);
+
+                    markerInstance = L.marker([startLat, startLng], { draggable: true }).addTo(mapInstance);
+
+                    markerInstance.on('dragend', (e) => {
+                        const pos = e.target.getLatLng();
+                        setPoint(pos.lat, pos.lng);
+                    });
+
+                    mapInstance.on('click', (e) => {
+                        setPoint(e.latlng.lat, e.latlng.lng);
+                    });
+                });
+            };
+
+            window.__useCurrentLocation = () => {
+                const statusEl = document.getElementById('gojek-map-status');
+                if (!navigator.geolocation) {
+                    if (statusEl) {
+                        statusEl.textContent = 'Browser tidak mendukung GPS.';
+                        statusEl.classList.remove('hidden');
+                    }
+                    return;
+                }
+                if (statusEl) {
+                    statusEl.textContent = 'Mengambil lokasi GPS...';
+                    statusEl.classList.remove('hidden');
+                }
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => {
+                        if (statusEl) statusEl.classList.add('hidden');
+                        setPoint(pos.coords.latitude, pos.coords.longitude);
+                    },
+                    () => {
+                        if (statusEl) {
+                            statusEl.textContent = 'Gagal mengambil lokasi GPS. Klik langsung di peta.';
+                            statusEl.classList.remove('hidden');
+                        }
+                    },
+                    { enableHighAccuracy: true, timeout: 10000 }
+                );
+            };
+
+            document.addEventListener('livewire:init', () => {
+                initMap();
+                Livewire.hook('morph.updated', () => {
+                    requestAnimationFrame(initMap);
+                });
+            });
+            if (window.Livewire) {
+                initMap();
             }
         })();
     </script>
