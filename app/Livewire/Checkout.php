@@ -180,44 +180,15 @@ protected function clearDestinationArea(bool $keepText = false): void
         $this->districtName = '';
     }
 
+    $this->destinationLat = null;
+    $this->destinationLng = null;
+
     $this->shippingCosts = [];
     $this->selectedShipping = null;
     $this->selectedService = '';
     $this->selectedEtd = '';
     $this->saveDraft();
 }
-    // Live search area tujuan berdasarkan nama kecamatan atau kode pos.
-       // Live search area tujuan berdasarkan nama kecamatan atau kode pos.
-    public function updatedAreaQuery(): void
-    {
-        $query = trim((string) preg_replace('/\s+/', ' ', $this->areaQuery));
-        $this->resetErrorBag('areaQuery');
-
-        if (mb_strlen($query) < 3) {
-            $this->areaResults = [];
-
-            return;
-        }
-
-        $rateLimitKey = 'search-area:' . (auth()->id() ?? request()->ip());
-
-        if (RateLimiter::tooManyAttempts($rateLimitKey, 30)) {
-            $this->addError('areaQuery', 'Terlalu banyak pencarian. Coba lagi sebentar.');
-
-            return;
-        }
-
-        RateLimiter::hit($rateLimitKey, 60);
-
-        try {
-            $this->areaResults = $this->searchAreas($query);
-        } catch (\Throwable $e) {
-            report($e);
-            $this->areaResults = [];
-            $this->addError('areaQuery', 'Gagal mencari area. Silakan coba lagi.');
-        }
-    }
-
     // Pencarian bertahap: kata kunci lengkap dulu, lalu kata-kata awal
     // saja, dengan penyaringan lokal agar tetap relevan.
     protected function searchAreas(string $query): array
@@ -334,6 +305,22 @@ public function updatedRegencyName(): void
     $this->searchAreaByText();
 }
 
+// Batas pencarian area per pengguna (kode pos maupun teks) agar kuota Biteship aman.
+protected function allowAreaSearch(string $errorField): bool
+{
+    $key = 'search-area:' . (auth()->id() ?? request()->ip());
+
+    if (RateLimiter::tooManyAttempts($key, 30)) {
+        $this->addError($errorField, 'Terlalu banyak pencarian. Coba lagi sebentar.');
+
+        return false;
+    }
+
+    RateLimiter::hit($key, 60);
+
+    return true;
+}
+
 protected function searchAreaByText(): void
 {
     $this->resetErrorBag(['districtName', 'postalQuery']);
@@ -346,15 +333,9 @@ protected function searchAreaByText(): void
         return;
     }
 
-    $rateLimitKey = 'search-area:' . (auth()->id() ?? request()->ip());
-
-    if (RateLimiter::tooManyAttempts($rateLimitKey, 30)) {
-        $this->addError('districtName', 'Terlalu banyak pencarian. Coba lagi sebentar.');
-
+    if (! $this->allowAreaSearch('districtName')) {
         return;
     }
-
-    RateLimiter::hit($rateLimitKey, 60);
 
     try {
         $regency = mb_strtolower(trim($this->regencyName));
@@ -394,6 +375,10 @@ protected function resolveArea(): void
         return;
     }
 
+    if (! $this->allowAreaSearch('postalQuery')) {
+        return;
+    }
+
     try {
         $matches = collect($this->fetchAreas($this->postalQuery))
             ->filter(function ($area) {
@@ -430,14 +415,6 @@ protected function resolveArea(): void
     $this->areaResults = $matches;
     $this->regencyName = (string) ($matches[0]['administrative_division_level_2_name'] ?? '');
 }
-    // Tombol "Ubah": kembali ke mode pencarian.
-    public function changeArea(): void
-    {
-        $this->clearDestinationArea();
-        $this->areaQuery = '';
-        $this->areaResults = [];
-    }
-
     // === PENGIRIMAN ===
 
     public function updatedCourier(): void
@@ -560,6 +537,12 @@ protected function calculateShipping(): void
 
     public function setDestinationCoordinate(float $lat, float $lng): void
     {
+        if ($lat < -90 || $lat > 90 || $lng < -180 || $lng > 180 || ! $this->cityId) {
+            $this->addError('selectedShipping', 'Titik lokasi tidak valid. Pilih area tujuan lalu tandai ulang di peta.');
+
+            return;
+        }
+
         $this->destinationLat = round($lat, 7);
         $this->destinationLng = round($lng, 7);
         $this->saveDraft();
@@ -743,6 +726,13 @@ protected function calculateShipping(): void
 
             $order = $this->findReusableOrder($verifiedDiscount);
 
+            if (!$order && $this->hasTooManyPendingOrders()) {
+                $this->addError('checkout', 'Kamu masih punya beberapa pesanan yang belum dibayar. Selesaikan atau batalkan salah satunya di halaman Pesanan Saya dulu.');
+                $this->dispatch('checkout-error');
+
+                return;
+            }
+
             if (!$order) {
                 $order = $this->createOrder($verifiedDiscount);
 
@@ -879,8 +869,17 @@ protected function findReusableOrder(int $verifiedDiscount): ?\App\Models\Order
         && $order->shipping_service === $this->selectedService
         && $order->promo_code_id === $this->promoCodeId;
 
-    if (!$sameItems || !$samePricing) {
-        app(CheckoutService::class)->releaseReservation($order);
+    // Alamat & kontak juga harus sama, kalau tidak barang terkirim ke alamat lama.
+    $sameDestination = (string) $order->destination_area_id === $this->cityId
+        && (string) $order->address === $this->address
+        && (string) $order->post_code === $this->postCode
+        && (string) $order->name === $this->name
+        && (string) $order->phone === $this->phone;
+
+    // Isi/alamat/harga berbeda: buat pesanan baru, tapi JANGAN melepas pesanan lama.
+    // Pesanan lama tetap pending sampai dibayar atau kedaluwarsa sendiri, supaya tidak
+    // hilang diam-diam dan transaksi Midtrans-nya tidak jadi yatim.
+    if (!$sameItems || !$samePricing || !$sameDestination) {
         session()->forget($this->pendingOrderSessionKey);
 
         return null;
@@ -920,6 +919,15 @@ protected function orderSignature(\App\Models\Order $order): array
         ->values()
         ->all();
 }
+
+    // Batas pesanan pending aktif per pengguna, supaya stok tidak bisa ditahan terus-menerus.
+    protected function hasTooManyPendingOrders(int $limit = 5): bool
+    {
+        return \App\Models\Order::where('user_id', Auth::id())
+            ->where('status', \App\Models\Order::STATUS_PENDING)
+            ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+            ->count() >= $limit;
+    }
 
     protected function createOrder(int $verifiedDiscount)
     {

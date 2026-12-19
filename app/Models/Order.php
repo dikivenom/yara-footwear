@@ -58,13 +58,20 @@ use HasBiteship;
         // status
         'status',
         'expires_at',
+        'cancelled_at',
+        'cancelled_by',
+        'cancellation_reason',
+        'refund_status',
+        'refunded_at',
     ];
 
-    protected $casts = [
-        'expires_at' => 'datetime',
-        'paid_at'    => 'datetime',
-        'shipped_at' => 'datetime',
+  protected $casts = [
+        'expires_at'   => 'datetime',
+        'paid_at'      => 'datetime',
+        'shipped_at'   => 'datetime',
         'completed_at' => 'datetime',
+        'cancelled_at' => 'datetime',
+        'refunded_at'  => 'datetime',
     ];
 
     // Alamat lengkap untuk ditampilkan; kode pos tidak diulang
@@ -177,5 +184,27 @@ protected function shippingProblem(): Attribute
     public function getRouteKeyName(): string
     {
         return 'order_code';
+    }
+
+    public function canBeCancelledByAdmin(): bool
+    {
+        if (in_array($this->status, [
+            self::STATUS_SHIPPED,
+            self::STATUS_COMPLETED,
+            self::STATUS_CANCELLED,
+            self::STATUS_EXPIRED,
+        ], true)) {
+            return false;
+        }
+
+        if ($this->biteshipOrder) {
+            if ($this->biteshipOrder->picked_at !== null) {
+                return false;
+            }
+
+            return $this->biteshipOrder->canCancel();
+        }
+
+        return true;
     }
 }

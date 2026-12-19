@@ -135,10 +135,11 @@
                 <!-- User Account Button -->
                 @auth
                     {{-- Sudah login: tampil dropdown --}}
-                    <div class="relative">
-                        <button type="button"
-                            class="cursor-pointer flex h-7 w-7 items-center justify-center rounded-full text-white/80 hover:text-white transition-colors"
-                            data-dropdown-toggle="dropdown-user">
+                    <div class="relative" x-data="{ open: false }"
+                        x-on:keydown.escape.window="open = false" x-on:click.outside="open = false">
+                        <button type="button" x-on:click="open = !open" x-bind:aria-expanded="open"
+                            aria-haspopup="true" aria-label="Menu akun"
+                            class="cursor-pointer flex h-7 w-7 items-center justify-center rounded-full text-white/80 hover:text-white transition-colors">
                             <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                                 <path fill-rule="evenodd" clip-rule="evenodd"
                                     d="M6 8C6 4.68629 8.68629 2 12 2C15.3137 2 18 4.68629 18 8C18 11.3137 15.3137 14 12 14C8.68629 14 6 11.3137 6 8Z"
@@ -148,10 +149,9 @@
                                     fill="white" />
                             </svg>
                         </button>
-                    </div>
-                    <div class="z-50 hidden bg-white border border-[#ece5df] rounded-xl shadow-lg w-48"
-                        id="dropdown-user">
-                        <div class="px-4 py-3 border-b border-[#ece5df]">
+                        <div x-show="open" x-cloak x-transition.opacity.duration.100ms
+                            class="absolute right-0 top-full mt-2 z-50 bg-white border border-[#ece5df] rounded-xl shadow-lg w-48">
+                            <div class="px-4 py-3 border-b border-[#ece5df]">
                             <p class="text-sm font-medium text-[#2b2019] truncate">{{ auth()->user()->name }}</p>
                             <p class="text-sm text-[#9d8f84] truncate">{{ auth()->user()->email }}</p>
                         </div>
@@ -190,6 +190,7 @@
                                 </form>
                             </li>
                         </ul>
+                        </div>
                     </div>
                 @else
                     {{-- Belum login: langsung ke halaman account --}}

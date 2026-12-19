@@ -355,6 +355,17 @@
                                     <span>Total Harga ({{ $totalQty }} pcs)</span>
                                     <span>Rp {{ number_format($originalTotal, 0, ',', '.') }}</span>
                                 </div>
+                                @if ($itemDiscountTotal > 0)
+                                    <div class="{{ $discountRowClass }}">
+                                        <span class="inline-flex items-center gap-1">
+                                            Diskon Sale
+                                            <img src="{{ asset('img/icon-sale.svg') }}" alt=""
+                                                class="w-4 h-4">
+                                        </span>
+                                        <span class="whitespace-nowrap">- Rp
+                                            {{ number_format($itemDiscountTotal, 0, ',', '.') }}</span>
+                                    </div>
+                                @endif
                                 @if ($promoApplied && $productDiscount > 0)
                                     <div class="{{ $discountRowClass }}">
                                         <span class="inline-flex items-center gap-1">
@@ -479,6 +490,16 @@
             const orderId = event.detail?.order_id;
             if (!token || !orderId) return;
 
+            if (typeof snap === 'undefined') {
+                alert('Pembayaran belum siap. Muat ulang halaman lalu coba lagi.');
+                return;
+            }
+
+            // snap.js hanya dimuat sekali (data-navigate-once). Kalau popup sebelumnya masih
+            // dianggap terbuka (mis. pindah halaman lewat wire:navigate), snap.pay() berikutnya
+            // diam saja. Tutup dulu supaya statusnya bersih.
+            try { snap.hide(); } catch (e) {}
+
             const finish = (result) => {
                 const finishedOrderId = result?.order_id ?? orderId;
                 window.location.href = '{{ route('checkout.finish') }}?order_id=' + encodeURIComponent(
@@ -494,6 +515,14 @@
         };
 
         window.addEventListener('open-midtrans-snap', window.__onSnap);
+
+        // Tutup popup Snap sebelum pindah halaman, supaya tidak "menggantung" di snap.js.
+        if (!window.__snapNavHook) {
+            window.__snapNavHook = true;
+            document.addEventListener('livewire:navigating', () => {
+                try { window.snap && window.snap.hide(); } catch (e) {}
+            });
+        }
 
         // Auto-scroll dan fokus ke field error pertama saat validasi checkout gagal
         (function() {

@@ -63,7 +63,7 @@ class OrderDetail extends Component
         $this->showCancelModal = false;
     }
 
-    public function cancel(): void
+   public function cancel(): void
     {
         $this->order->refresh();
 
@@ -77,7 +77,7 @@ class OrderDetail extends Component
         }
 
         try {
-            app(MidtransService::class)->expireTransaction($this->order);
+            app(MidtransService::class)->cancelTransaction($this->order);
         } catch (\Exception $e) {
             $this->showCancelModal = false;
             $this->addError('pay', $e->getMessage());
@@ -91,13 +91,19 @@ class OrderDetail extends Component
             'cancelled'
         );
 
+        $this->order->update([
+            'cancelled_at'        => now(),
+            'cancelled_by'        => 'customer',
+            'cancellation_reason' => 'Dibatalkan oleh pelanggan sebelum pembayaran',
+        ]);
+
         $this->order->payments()
             ->where('status', 'pending')
             ->update(['status' => 'cancelled']);
 
         $this->order->refresh();
-    $this->canPay = false;
-    $this->snapToken = null;
+        $this->canPay = false;
+        $this->snapToken = null;
         $this->showCancelModal = false;
     }
 
