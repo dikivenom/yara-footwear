@@ -13,8 +13,6 @@ use Illuminate\Support\Str;
  */
 class ShipmentLabelService
 {
-    /** Berat per pasang sendal + kotak (gram). Samakan dengan CreateBiteshipShipment. */
-    private const GRAMS_PER_ITEM = 500;
 
     /** Kode kurir => file logo di folder public. */
     private const COURIER_LOGOS = [
@@ -74,7 +72,7 @@ class ShipmentLabelService
             'reference_barcode' => BarcodeSvg::code128((string) $order->order_code, 50),
 
             'quantity' => $quantity,
-            'weight'   => $this->formatWeight($quantity * self::GRAMS_PER_ITEM),
+         'weight'   => $this->formatWeight($quantity * (int) config('biteship.default_item.weight')),
 
             'receiver' => [
                 'name'    => $order->name,

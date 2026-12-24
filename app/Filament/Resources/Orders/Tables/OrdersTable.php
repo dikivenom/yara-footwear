@@ -79,10 +79,21 @@ class OrdersTable
                     })
                     ->toggleable(),
 
-                TextColumn::make('payment_type')
-                    ->label('Metode')
-                    ->formatStateUsing(fn (?string $state) => $state ? strtoupper($state) : '-')
-                    ->toggleable(),
+             TextColumn::make('payment_type')
+    ->label('Metode')
+    ->formatStateUsing(fn (?string $state) => match ($state) {
+        'echannel'      => 'Mandiri Bill (VA)',
+        'bank_transfer' => 'Virtual Account',
+        'qris'          => 'QRIS',
+        'gopay'         => 'GoPay',
+        'shopeepay'     => 'ShopeePay',
+        'credit_card'   => 'Kartu Kredit',
+        'akulaku'       => 'Akulaku',
+        'cstore'        => 'Minimarket',
+        null            => '-',
+        default         => strtoupper($state),
+    })
+    ->toggleable(),
 
                 TextColumn::make('created_at')
                     ->label('Tanggal')
@@ -180,6 +191,14 @@ class OrdersTable
                             ->live()
                             ->afterStateUpdated(fn ($state, $set) => $set('restore_stock', $state !== 'out_of_stock')),
 
+                        Select::make('biteship_reason_code')
+                            ->label('Kode Alasan Biteship')
+                            ->helperText('Dikirim ke Biteship saat membatalkan pengiriman. Pilih "Alasan lain" kalau tidak ada yang cocok.')
+                            ->options(OrderCancellationService::BITESHIP_CANCEL_REASONS)
+                            ->default('others')
+                            ->required()
+                            ->visible(fn (Order $record): bool => (bool) $record->biteshipOrder?->biteship_order_id),
+
                         Textarea::make('custom_reason')
                             ->label('Detail Alasan Pembatalan')
                             ->rows(2)
@@ -214,6 +233,7 @@ class OrdersTable
                                 reason: $reason,
                                 restoreStock: (bool) ($data['restore_stock'] ?? false),
                                 attemptMidtransRefund: (bool) ($data['attempt_midtrans_refund'] ?? true),
+                                biteshipReasonCode: (string) ($data['biteship_reason_code'] ?? 'others'),
                             );
 
                             $record->refresh();

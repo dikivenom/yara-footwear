@@ -309,28 +309,14 @@ class MidtransService
             $this->updateOrderStatus($order, $transactionStatus, $fraudStatus, $payload);
         });
 
-        // Panggilan HTTP ke Biteship dijalankan di luar DB::transaction agar tidak menahan lock,
-        // dan tidak melempar exception agar webhook Midtrans tetap membalas 200 OK.
+        // Pembatalan Biteship dijalankan lewat antrean (retry otomatis kalau API Biteship
+        // lambat/429/5xx) dan di luar DB::transaction, supaya webhook Midtrans tetap
+        // membalas 200 OK dengan cepat.
         if ($orderForExternalCancel) {
-            try {
-                $biteshipCancelled = app(OrderCancellationService::class)->cancelBiteshipIfPendingPickup(
-                    $orderForExternalCancel,
-                    "Refund penuh via Dashboard Midtrans ({$transactionStatus})"
-                );
-
-                if ($biteshipCancelled) {
-                    $orderForExternalCancel->update(['shipping_status' => 'cancelled']);
-                } else {
-                    Log::critical('Refund penuh dari Midtrans masuk, tetapi pengiriman Biteship tidak dibatalkan (belum ada order atau paket sudah dijemput). Cek manual.', [
-                        'order_code' => $orderForExternalCancel->order_code,
-                    ]);
-                }
-            } catch (\Throwable $e) {
-                Log::critical('Refund penuh dari Midtrans masuk, tetapi pembatalan Biteship gagal atau paket sudah dijemput', [
-                    'order_code' => $orderForExternalCancel->order_code,
-                    'error'      => $e->getMessage(),
-                ]);
-            }
+            \App\Jobs\CancelBiteshipShipment::dispatch(
+                $orderForExternalCancel,
+                "Refund penuh via Dashboard Midtrans ({$transactionStatus})",
+            );
 
             Log::warning('Refund penuh dari Dashboard Midtrans: stok tidak dikembalikan otomatis, periksa stok fisik secara manual.', [
                 'order_code' => $orderForExternalCancel->order_code,

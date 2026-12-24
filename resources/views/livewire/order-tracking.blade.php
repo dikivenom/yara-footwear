@@ -240,7 +240,12 @@
                         @endunless
 
                         {{-- Penanda --}}
-                        @if (in_array($step['state'], ['done', 'current'], true) && $stepIcon)
+                        @if ($step['state'] === 'cancelled')
+                            <span
+                                class="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-red-500 text-white">
+                                <i class="fa-solid fa-xmark text-xs"></i>
+                            </span>
+                        @elseif (in_array($step['state'], ['done', 'current'], true) && $stepIcon)
                             <span
                                 class="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#353330] text-white">
                                 <img src="{{ asset($stepIcon) }}" alt="{{ $step['label'] }}" class="h-4 w-4">
@@ -262,7 +267,7 @@
 
                         <div class="flex-1 min-w-0 -mt-0.5">
                             <p
-                                class="text-sm font-semibold {{ $step['state'] === 'upcoming' ? 'text-[#b9aaa2]' : 'text-[#2b2019]' }}">
+                                class="text-sm font-semibold {{ $step['state'] === 'cancelled' ? 'text-red-600' : ($step['state'] === 'upcoming' ? 'text-[#b9aaa2]' : 'text-[#2b2019]') }}">
                                 {{ $step['label'] }}
                             </p>
                             <p

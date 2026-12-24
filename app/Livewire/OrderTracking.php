@@ -187,7 +187,47 @@ class OrderTracking extends Component
     {
         $o = $this->order;
 
-        $isClosed = in_array($o->status, [Order::STATUS_CANCELLED, Order::STATUS_EXPIRED], true);
+        if (in_array($o->status, [Order::STATUS_CANCELLED, Order::STATUS_EXPIRED], true)) {
+            $closedSteps = [
+                [
+                    'level' => 0,
+                    'label' => 'Pesanan Dibuat',
+                    'desc'  => 'Pesanan kamu sudah kami terima.',
+                    'at'    => $o->created_at,
+                    'state' => 'done',
+                ],
+            ];
+
+            if ($o->paid_at) {
+                $closedSteps[] = [
+                    'level' => 1,
+                    'label' => 'Pembayaran Diterima',
+                    'desc'  => 'Pembayaran sudah terkonfirmasi.',
+                    'at'    => $o->paid_at,
+                    'state' => 'done',
+                ];
+            }
+
+            $closedSteps[] = $o->status === Order::STATUS_CANCELLED
+                ? [
+                    'level' => 99,
+                    'label' => 'Pesanan Dibatalkan',
+                    'desc'  => $o->cancellation_reason
+                        ? "Alasan: {$o->cancellation_reason}"
+                        : 'Pesanan ini telah dibatalkan.',
+                    'at'    => $o->cancelled_at ?? $o->updated_at,
+                    'state' => 'cancelled',
+                ]
+                : [
+                    'level' => 99,
+                    'label' => 'Pesanan Kedaluwarsa',
+                    'desc'  => 'Batas waktu pembayaran telah berakhir.',
+                    'at'    => $o->expires_at ?? $o->updated_at,
+                    'state' => 'cancelled',
+                ];
+
+            return $closedSteps;
+        }
 
         $current = match ($o->status) {
             Order::STATUS_PENDING    => 0,
@@ -206,10 +246,8 @@ class OrderTracking extends Component
             ['level' => 4, 'label' => 'Pesanan Selesai',      'desc' => 'Pesanan sudah diterima.',                        'at' => $o->completed_at],
         ];
 
-        return array_map(function ($step) use ($current, $isClosed) {
-            if ($isClosed) {
-                $step['state'] = $step['level'] === 0 ? 'done' : 'upcoming';
-            } elseif ($step['level'] < $current || $current === 4) {
+        return array_map(function ($step) use ($current) {
+            if ($step['level'] < $current || $current === 4) {
                 $step['state'] = 'done';
             } elseif ($step['level'] === $current) {
                 $step['state'] = 'current';

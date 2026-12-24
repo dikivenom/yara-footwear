@@ -191,5 +191,12 @@ return [
         'insurance' => env('BITESHIP_COURIER_INSURANCE'),   // untuk order, opsional
         'filter' => env('BITESHIP_COURIER_FILTER'),      // untuk rates, CSV
     ],
-
+// 9. BERAT BARANG
+'default_item' => [
+        // Berat (gram) & dimensi kotak (cm) per pasang sandal beserta kotaknya.
+        'weight' => (int) env('BITESHIP_DEFAULT_ITEM_WEIGHT', 600),
+        'length' => (int) env('BITESHIP_DEFAULT_ITEM_LENGTH', 16),
+        'width'  => (int) env('BITESHIP_DEFAULT_ITEM_WIDTH', 30),
+        'height' => (int) env('BITESHIP_DEFAULT_ITEM_HEIGHT', 14),
+    ],
 ];

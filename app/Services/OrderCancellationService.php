@@ -18,11 +18,23 @@ class OrderCancellationService
      */
     private const AUTO_REFUND_TYPES = ['credit_card', 'gopay', 'qris', 'shopeepay', 'akulaku'];
 
+    /**
+     * Kode alasan pembatalan yang diterima Biteship (GET /v1/orders/cancellation_reasons).
+     * Teks bebas hanya boleh dikirim bersama kode 'others'.
+     */
+    public const BITESHIP_CANCEL_REASONS = [
+        'change_courier' => 'Ingin mengganti kurir',
+        'pickup_delay'   => 'Waktu penjemputan terlalu lama',
+        'change_address' => 'Ingin mengganti alamat',
+        'others'         => 'Alasan lain',
+    ];
+
     public function cancelByAdmin(
         Order $order,
         string $reason,
         bool $restoreStock = true,
-        bool $attemptMidtransRefund = true
+        bool $attemptMidtransRefund = true,
+        string $biteshipReasonCode = 'others'
     ): void {
         $order->refresh();
 
@@ -38,7 +50,7 @@ class OrderCancellationService
         // 1. Jika sudah ada order Biteship, pastikan belum pickup lalu batalkan.
         //    Kalau gagal/sudah dijemput, proses berhenti sebelum uang disentuh.
         if ($order->biteshipOrder?->biteship_order_id) {
-            if (! $this->cancelBiteshipIfPendingPickup($order, $reason)) {
+            if (! $this->cancelBiteshipIfPendingPickup($order, $reason, $biteshipReasonCode)) {
                 throw new \RuntimeException(
                     'Paket sudah dijemput atau dalam pengiriman (' . $order->biteshipOrder->biteship_status . ') sehingga tidak bisa dibatalkan lewat sistem.'
                 );
@@ -70,6 +82,9 @@ class OrderCancellationService
 
             $order->update([
                 'status'              => Order::STATUS_CANCELLED,
+                // Pembayaran yang belum selesai ikut berstatus 'failed', sama seperti saat
+                // Midtrans mengirim notifikasi cancel/expire. Yang sudah 'paid' tidak diubah.
+                'payment_status'      => $order->payment_status === 'pending' ? 'failed' : $order->payment_status,
                 'shipping_status'     => $order->biteshipOrder ? 'cancelled' : $order->shipping_status,
                 'cancelled_at'        => now(),
                 'cancelled_by'        => 'admin',
@@ -85,7 +100,7 @@ class OrderCancellationService
      * Return true kalau berhasil dibatalkan, false kalau tidak ada order Biteship
      * atau paket sudah tidak bisa dibatalkan. Exception API dilempar ke pemanggil.
      */
-    public function cancelBiteshipIfPendingPickup(Order $order, string $reason): bool
+    public function cancelBiteshipIfPendingPickup(Order $order, string $reason, string $reasonCode = 'others'): bool
     {
         $biteship = $order->biteshipOrder;
 
@@ -97,7 +112,16 @@ class OrderCancellationService
             return false;
         }
 
-        Biteship::orders()->cancel($biteship->biteship_order_id, $reason);
+        // Kode di luar daftar Biteship dianggap 'others'.
+        if (! array_key_exists($reasonCode, self::BITESHIP_CANCEL_REASONS)) {
+            $reasonCode = 'others';
+        }
+
+        Biteship::orders()->cancel(
+            $biteship->biteship_order_id,
+            $reasonCode,
+            $reasonCode === 'others' ? \Illuminate\Support\Str::limit($reason, 200, '') : null,
+        );
 
         $biteship->update(['biteship_status' => 'cancelled']);
 

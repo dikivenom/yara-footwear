@@ -197,3 +197,11 @@ it('syncs shipment status forward on OrderStatusUpdated', function () {
     expect($order->status)->toBe(Order::STATUS_COMPLETED)
         ->and($order->shipping_status)->toBe('delivered');
 });
+
+it('tidak membuat order Biteship untuk pesanan yang sudah dibatalkan', function () {
+    $order = createPaidOrder(['status' => Order::STATUS_CANCELLED]);
+
+    (new CreateBiteshipShipment($order))->handle();
+
+    expect($order->fresh()->biteshipOrder)->toBeNull();
+});

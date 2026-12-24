@@ -51,3 +51,29 @@ it('membulatkan ke atas per kg dan minimal 1 kg', function () {
         ->and(ShippingWeight::billableKg(0))->toBe(1)
         ->and(ShippingWeight::billableKg(1001))->toBe(2);
 });
+
+it('config default_item 600 g, 16x30x14: 1 pcs = 1 kg, 2 pcs = 2 kg (penyebab ongkir JNT EZ 9rb jadi 18rb)', function () {
+    $item = fn (int $qty) => sandal(600, 16, 30, 14, $qty);
+
+    $satu = ShippingWeight::chargeableGram([$item(1)]);
+    $dua  = ShippingWeight::chargeableGram([$item(2)]);
+
+    expect($satu)->toBe(1120)
+        ->and($dua)->toBe(2240)
+        ->and(ShippingWeight::billableKg($satu, 304))->toBe(1)   // Rp 9.000
+        ->and(ShippingWeight::billableKg($dua, 304))->toBe(2);   // Rp 18.000
+});
+
+it('toleransi pembulatan kurir: batas 1.304 g tetap 1 kg, 1.305 g jadi 2 kg', function () {
+    expect(ShippingWeight::billableKg(1304, 304))->toBe(1)
+        ->and(ShippingWeight::billableKg(1305, 304))->toBe(2)
+        ->and(ShippingWeight::billableKg(2304, 304))->toBe(2)
+        ->and(ShippingWeight::billableKg(2305, 304))->toBe(3);
+});
+
+it('toleransi JNE reguler 300 g: 1.300 g tetap 1 kg, 2.300 g tetap 2 kg', function () {
+    expect(ShippingWeight::billableKg(1300, 300))->toBe(1)
+        ->and(ShippingWeight::billableKg(1301, 300))->toBe(2)
+        ->and(ShippingWeight::billableKg(2300, 300))->toBe(2)
+        ->and(ShippingWeight::billableKg(2301, 300))->toBe(3);
+});

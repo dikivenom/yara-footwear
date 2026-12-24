@@ -39,9 +39,13 @@ final class ShippingWeight
         return $total;
     }
 
-    /** Kilogram yang ditagih (dibulatkan ke atas, minimal 1). */
-    public static function billableKg(int $gram): int
+    /**
+     * Kilogram yang ditagih (dibulatkan ke atas, minimal 1).
+     * $toleranceGram: kurir tertentu membulatkan ke bawah jika kelebihan kecil
+     * (mis. JNE reguler 300 g, J&T EZ 304 g; angka dari sumber pihak ketiga, verifikasi ke kurir).
+     */
+    public static function billableKg(int $gram, int $toleranceGram = 0): int
     {
-        return max(1, (int) ceil($gram / 1000));
+        return max(1, (int) ceil(max(0, $gram - $toleranceGram) / 1000));
     }
 }

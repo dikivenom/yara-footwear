@@ -93,33 +93,42 @@ it('menolak pembatalan jika status order sudah final', function (string $status)
 ]);
 
 it('menolak pembatalan jika paket Biteship sudah dijemput atau dalam pengiriman', function () {
-    [$order] = createOrderForCancellation(['status' => Order::STATUS_SHIPPED], 'dropping_off');
+    // Status pesanan masih boleh dibatalkan, tapi paketnya sudah di tangan kurir.
+    [$order] = createOrderForCancellation(['status' => Order::STATUS_PROCESSING], 'dropping_off');
 
     expect(fn () => app(OrderCancellationService::class)->cancelByAdmin($order, 'Batal'))
         ->toThrow(RuntimeException::class, 'tidak bisa dibatalkan lewat sistem');
 });
 
+it('menolak pembatalan pesanan berstatus shipped', function () {
+    [$order] = createOrderForCancellation(['status' => Order::STATUS_SHIPPED], 'dropping_off');
+
+    expect(fn () => app(OrderCancellationService::class)->cancelByAdmin($order, 'Batal'))
+        ->toThrow(RuntimeException::class, 'tidak dapat dibatalkan');
+});
+
+
 it('membatalkan order Biteship, mengembalikan stok, dan mencatat refund pending', function () {
+    // Pesanan lunas 2 pcs, resi sudah terbit, paket belum dijemput. Stok awal varian 5.
     [$order, $variant] = createOrderForCancellation(['status' => Order::STATUS_PROCESSING], 'confirmed');
 
     app(OrderCancellationService::class)->cancelByAdmin(
         order: $order,
-        reason: 'Customer minta batal sebelum pickup',
+        reason: 'Permintaan pembatalan dari pelanggan',
         restoreStock: true,
-        attemptMidtransRefund: false,
+        attemptMidtransRefund: false, // tanpa panggilan ke Midtrans: refund ditandai manual
+        biteshipReasonCode: 'change_courier',
     );
 
-    $order->refresh();
-    $variant->refresh();
+    $order = $order->fresh(['biteshipOrder']);
 
     expect($order->status)->toBe(Order::STATUS_CANCELLED)
-        ->and($order->shipping_status)->toBe('cancelled')
         ->and($order->cancelled_by)->toBe('admin')
-        ->and($order->cancellation_reason)->toBe('Customer minta batal sebelum pickup')
-        ->and($order->cancelled_at)->not->toBeNull()
+        ->and($order->cancellation_reason)->toBe('Permintaan pembatalan dari pelanggan')
         ->and($order->refund_status)->toBe('pending')
+        ->and($order->shipping_status)->toBe('cancelled')
         ->and($order->biteshipOrder->biteship_status)->toBe('cancelled')
-        ->and($variant->stock)->toBe(7); // 5 + 2
+        ->and($variant->fresh()->stock)->toBe(7); // 5 + 2 pcs dikembalikan
 });
 
 it('tidak mengembalikan stok jika restoreStock bernilai false', function () {

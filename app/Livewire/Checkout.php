@@ -502,29 +502,31 @@ protected function calculateShipping(): void
     }
 
     // Susun item untuk cek ongkir dari isi keranjang / Buy Now yang sebenarnya.
-    protected function shippingItems(): array
-    {
-        $cartService = app(CartService::class);
+    // Susun item untuk cek ongkir dari isi keranjang / Buy Now yang sebenarnya.
+   protected function shippingItems(): array
+{
+    $cartService = app(CartService::class);
 
-        $items = $this->isBuyNow
-            ? collect([$cartService->getBuyNowItem()])->filter()
-            : collect($cartService->getItems());
+    $items = $this->isBuyNow
+        ? collect([$cartService->getBuyNowItem()])->filter()
+        : collect($cartService->getItems());
 
-        return $items
-            ->map(fn ($item) => $this->prepareCartItemForDisplay($item))
-            ->map(fn ($item) => [
-                'name'     => $item['product_name'],
-                'value'    => (int) $item['effective_price'],
-                'weight'   => 500, // gram per pasang sendal + kotak — samakan dengan CreateBiteshipShipment
-                'quantity' => (int) $item['qty'],
-                'length'   => 30,
-                'width'    => 20,
-                'height'   => 10,
-            ])
-            ->values()
-            ->all();
-    }
+    $lines = $items
+        ->map(fn ($item) => $this->prepareCartItemForDisplay($item))
+        ->map(fn ($item) => [
+            'name'  => $item['product_name'],
+            'value' => (int) $item['effective_price'],
+            'qty'   => (int) $item['qty'],
+        ])
+        ->values()
+        ->all();
 
+    return \App\Support\ShipmentParcel::items(
+        $lines,
+        config('biteship.default_item'),
+        config('biteship.parcel_sizes', []),
+    );
+}
     
 
     // Kurir yang boleh dipilih, sesuai BITESHIP_COURIER_FILTER.
