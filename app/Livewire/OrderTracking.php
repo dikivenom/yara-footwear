@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use Aliziodev\Biteship\Facades\Biteship;
 use App\Models\Order;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Layout;
@@ -130,7 +131,7 @@ class OrderTracking extends Component
                             'title'      => $this->trackingHistoryTitle($status),
                             'label'      => $this->trackingHistoryLabel($status),
                             'note'       => $this->trackingHistoryNote($status, data_get($event, 'note')),
-                            'updated_at' => $time ? \Carbon\Carbon::parse($time)->toIso8601String() : null,
+                            'updated_at' => $time ? Carbon::parse($time)->toIso8601String() : null,
                             'location'   => null,
                         ];
                     })

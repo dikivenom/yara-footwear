@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class Category extends Model
@@ -27,10 +28,10 @@ class Category extends Model
             return 'https://picsum.photos/400/400';
         }
 
-        if (\Illuminate\Support\Str::startsWith($this->icon, ['http://', 'https://'])) {
+        if (Str::startsWith($this->icon, ['http://', 'https://'])) {
             return $this->icon;
         }
 
-        return \Illuminate\Support\Facades\Storage::url($this->icon);
+        return Storage::url($this->icon);
     }
 }

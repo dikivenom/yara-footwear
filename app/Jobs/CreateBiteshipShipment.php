@@ -6,6 +6,7 @@ use Aliziodev\Biteship\DTOs\Order\OrderRequest;
 use Aliziodev\Biteship\Exceptions\ValidationException as BiteshipValidationException;
 use Aliziodev\Biteship\Facades\Biteship;
 use App\Models\Order;
+use App\Support\ShipmentParcel;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -119,7 +120,7 @@ class CreateBiteshipShipment implements ShouldQueue, ShouldBeUnique
             'qty'   => (int) $detail->quantity,
         ])->all();
 
-        foreach (\App\Support\ShipmentParcel::items($lines, config('biteship.default_item'), config('biteship.parcel_sizes', [])) as $item) {
+        foreach (ShipmentParcel::items($lines, config('biteship.default_item'), config('biteship.parcel_sizes', [])) as $item) {
             $request->addItem($item);
         }
 

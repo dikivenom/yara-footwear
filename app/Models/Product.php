@@ -93,13 +93,13 @@ public function getDiscountPercentageAttribute(): int
  public function getThumbnailUrlAttribute(): string
 {
     if ($this->thumbnail) {
-        return \Illuminate\Support\Str::startsWith($this->thumbnail, ['http://', 'https://'])
+        return Str::startsWith($this->thumbnail, ['http://', 'https://'])
             ? $this->thumbnail
-            : \Illuminate\Support\Facades\Storage::url($this->thumbnail);
+            : Storage::url($this->thumbnail);
     }
 
     if ($this->productImages->isNotEmpty()) {
-        return \Illuminate\Support\Facades\Storage::url($this->productImages->first()->image);
+        return Storage::url($this->productImages->first()->image);
     }
 
     return 'https://picsum.photos/300/600';

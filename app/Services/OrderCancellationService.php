@@ -6,6 +6,7 @@ use Aliziodev\Biteship\Facades\Biteship;
 use App\Models\Order;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Midtrans\Config as MidtransConfig;
 use Midtrans\Transaction;
 
@@ -120,7 +121,7 @@ class OrderCancellationService
         Biteship::orders()->cancel(
             $biteship->biteship_order_id,
             $reasonCode,
-            $reasonCode === 'others' ? \Illuminate\Support\Str::limit($reason, 200, '') : null,
+            $reasonCode === 'others' ? Str::limit($reason, 200, '') : null,
         );
 
         $biteship->update(['biteship_status' => 'cancelled']);

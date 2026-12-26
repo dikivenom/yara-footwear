@@ -3,11 +3,14 @@
 namespace App\Livewire;
 
 use Aliziodev\Biteship\DTOs\Rate\RateRequest;
+use Aliziodev\Biteship\Exceptions\ApiException;
 use Aliziodev\Biteship\Facades\Biteship;
 use Illuminate\Support\Facades\Cache;
 use App\Services\CartService;
 use App\Services\CheckoutService;
 use App\Services\MidtransService;
+use App\Models\Order;
+use App\Support\ShipmentParcel;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
@@ -159,7 +162,7 @@ $this->districtName = $draft['districtName'] ?? '';
     // Midtrans terbuka), arahkan ke detail pesanan supaya tidak checkout dua kali.
     protected function redirectIfAlreadyPaid(): bool
     {
-        $order = \App\Models\Order::where('id', session($this->pendingOrderSessionKey))
+        $order = Order::where('id', session($this->pendingOrderSessionKey))
             ->where('user_id', Auth::id())
             ->where('payment_status', 'paid')
             ->first();
@@ -520,7 +523,7 @@ protected function calculateShipping(): void
                 ->filter(fn ($shipping) => $shipping['service'] !== '' && $shipping['cost'] > 0)
                 ->values()
                 ->all();
-        } catch (\Aliziodev\Biteship\Exceptions\ApiException $e) {
+        } catch (ApiException $e) {
             report($e);
 
             $courierName = strtoupper($this->courier);
@@ -555,7 +558,7 @@ protected function calculateShipping(): void
         ->values()
         ->all();
 
-    return \App\Support\ShipmentParcel::items(
+    return ShipmentParcel::items(
         $lines,
         config('biteship.default_item'),
         config('biteship.parcel_sizes', []),
@@ -872,7 +875,7 @@ protected function calculateShipping(): void
 // "Bayar Sekarang" (misal karena popup Midtrans sempat tidak muncul
 // dan user klik berkali-kali) — reuse Order yang sama selama kontennya
 // belum berubah.
-protected function findReusableOrder(int $verifiedDiscount): ?\App\Models\Order
+protected function findReusableOrder(int $verifiedDiscount): ?Order
 {
     $orderId = session($this->pendingOrderSessionKey);
 
@@ -880,9 +883,9 @@ protected function findReusableOrder(int $verifiedDiscount): ?\App\Models\Order
         return null;
     }
 
-    $order = \App\Models\Order::where('id', $orderId)
+    $order = Order::where('id', $orderId)
         ->where('user_id', Auth::id())
-        ->where('status', \App\Models\Order::STATUS_PENDING)
+        ->where('status', Order::STATUS_PENDING)
         ->first();
 
     if (!$order || $order->expires_at?->isPast()) {
@@ -924,7 +927,7 @@ protected function findReusableOrder(int $verifiedDiscount): ?\App\Models\Order
             throw new \Exception("Pesanan {$order->order_code} mungkin sudah dibayar. Cek di Pesanan Saya sebelum checkout lagi.");
         }
 
-        app(CheckoutService::class)->releaseReservation($order, \App\Models\Order::STATUS_CANCELLED, 'failed');
+        app(CheckoutService::class)->releaseReservation($order, Order::STATUS_CANCELLED, 'failed');
         session()->forget($this->pendingOrderSessionKey);
 
         return null;
@@ -956,7 +959,7 @@ protected function cartSignature(): array
 }
 
 // Tanda tangan item yang sudah tersimpan di sebuah Order.
-protected function orderSignature(\App\Models\Order $order): array
+protected function orderSignature(Order $order): array
 {
     return $order->orderDetails
         ->map(fn ($detail) => "{$detail->product_variant_id}:{$detail->quantity}")
@@ -968,8 +971,8 @@ protected function orderSignature(\App\Models\Order $order): array
     // Batas pesanan pending aktif per pengguna, supaya stok tidak bisa ditahan terus-menerus.
     protected function hasTooManyPendingOrders(int $limit = 5): bool
     {
-        return \App\Models\Order::where('user_id', Auth::id())
-            ->where('status', \App\Models\Order::STATUS_PENDING)
+        return Order::where('user_id', Auth::id())
+            ->where('status', Order::STATUS_PENDING)
             ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
             ->count() >= $limit;
     }

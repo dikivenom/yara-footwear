@@ -4,6 +4,10 @@ namespace App\Services;
 
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\Cart;
+use App\Jobs\CancelBiteshipShipment;
+use App\Jobs\CreateBiteshipShipment;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Midtrans\Config;
@@ -313,7 +317,7 @@ class MidtransService
         // lambat/429/5xx) dan di luar DB::transaction, supaya webhook Midtrans tetap
         // membalas 200 OK dengan cepat.
         if ($orderForExternalCancel) {
-            \App\Jobs\CancelBiteshipShipment::dispatch(
+            CancelBiteshipShipment::dispatch(
                 $orderForExternalCancel,
                 "Refund penuh via Dashboard Midtrans ({$transactionStatus})",
             );
@@ -573,7 +577,7 @@ class MidtransService
                     ]
                 );
             });
-        } catch (\Illuminate\Database\QueryException $e) {
+        } catch (QueryException $e) {
             Log::info('Payment sudah ada (idempotent constraint), lanjut.', [
                 'transaction_id' => $transactionId,
             ]);
@@ -584,12 +588,12 @@ class MidtransService
                 // Hanya hapus item yang benar-benar dibeli di order ini.
                 $variantIds = $order->orderDetails()->pluck('product_variant_id');
 
-                \App\Models\Cart::where('user_id', $order->user_id)->first()
+                Cart::where('user_id', $order->user_id)->first()
                     ?->items()->whereIn('product_variant_id', $variantIds)->delete();
             }
 
             // Buat pengiriman setelah transaksi pembayaran commit, di container queue.
-            \App\Jobs\CreateBiteshipShipment::dispatch($order)->afterCommit();
+            CreateBiteshipShipment::dispatch($order)->afterCommit();
         }
     }
 

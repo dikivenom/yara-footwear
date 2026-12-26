@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Cart;
 use App\Models\CartItem;
+use App\Models\Order;
 use App\Models\ProductVariant;
 use Illuminate\Support\Collection;
 
@@ -22,10 +23,24 @@ class CartService
     }
 
     /**
+     * Hapus referensi checkout lama jika pesanannya sudah dibayar.
+     */
+    private function forgetPaidCheckout(): void
+    {
+        $orderId = session('checkout_pending_order_id');
+
+        if ($orderId && Order::whereKey($orderId)->where('payment_status', 'paid')->exists()) {
+            session()->forget('checkout_pending_order_id');
+        }
+    }
+
+    /**
      * Set item untuk fitur Buy Now.
      */
     public function setBuyNowItem(int $variantId, int $quantity = 1): void
     {
+        $this->forgetPaidCheckout();
+
         $variant = ProductVariant::with([
             'product',
             'product.productImages',
@@ -136,6 +151,8 @@ class CartService
      */
     public function addItem(int $variantId, int $quantity = 1): void
     {
+        $this->forgetPaidCheckout();
+
         $variant = ProductVariant::with([
             'product',
             'product.productImages',

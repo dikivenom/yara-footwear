@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Products\Schemas;
 
 use App\Models\Color;
+use App\Models\Product;
 use App\Models\Size;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\FileUpload;
@@ -62,7 +63,7 @@ Repeater::make('productVariants')
                     ->label('Nama Warna')
                     ->required()
                     ->unique(
-                        table: \App\Models\Color::class,
+                        table: Color::class,
                         column: 'name'
                     )
                     ->validationMessages([
@@ -85,7 +86,7 @@ Repeater::make('productVariants')
                     ->label('Ukuran')
                     ->required()
                     ->unique(
-                        table: \App\Models\Size::class,
+                        table: Size::class,
                         column: 'size'
                     )
                     ->validationMessages([
@@ -235,7 +236,7 @@ Repeater::make('productImages')
     $set('productVariants', $newVariants);
 }
 
-    public static function fillFromRecord(\App\Models\Product $product): array
+    public static function fillFromRecord(Product $product): array
     {
         $variants = $product
             ->productVariants()
