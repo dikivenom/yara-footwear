@@ -4,7 +4,8 @@
 
             {{-- Header --}}
             <div class="flex items-center gap-3 mb-6">
-                <a href="{{ route('account', ['tab' => 'pesanan']) }}" class="text-[#9d8f84] hover:text-[#4d3a2f] transition">
+                <a href="{{ route('account', ['tab' => 'pesanan']) }}"
+                    class="text-[#9d8f84] hover:text-[#4d3a2f] transition">
                     <i class="fa-solid fa-arrow-left"></i>
                 </a>
                 <h1 class="text-xl font-semibold text-[#2b2019]">Detail Pesanan</h1>
@@ -54,6 +55,12 @@
                             <div class="flex justify-between">
                                 <span class="text-[#9d8f84]">Tanggal Order</span>
                                 <span class="text-[#4d3a2f]">{{ $order->created_at->format('d M Y, H:i') }}</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-[#9d8f84]">Status Pesanan</span>
+                                <span class="px-2 py-0.5 rounded-full text-xs font-medium {{ $statusColor }}">
+                                    {{ ucfirst($order->status) }}
+                                </span>
                             </div>
                             <div class="flex justify-between">
                                 <span class="text-[#9d8f84]">Status Pembayaran</span>
@@ -107,7 +114,8 @@
                         <div class="space-y-4">
                             @foreach ($order->orderDetails as $detail)
                                 <div class="flex gap-3">
-                                    <img src="{{ $detail->product->thumbnail_url }}" alt="{{ $detail->product->name }}"
+                                    <img src="{{ $detail->product->thumbnail_url }}"
+                                        alt="{{ $detail->product->name }}"
                                         class="w-16 h-16 object-cover rounded-lg border border-[#ece5df] shrink-0">
                                     <div class="flex-1 min-w-0">
                                         <p class="text-sm font-medium text-[#2b2019] line-clamp-2">
@@ -153,9 +161,20 @@
                                     <span>Ongkir</span>
                                     <span>Rp {{ number_format($order->delivery_fee, 0, ',', '.') }}</span>
                                 </div>
-                                @if ($order->discount > 0)
+                                {{-- @if ($order->discount > 0)
                                     <div class="flex justify-between text-green-600">
                                         <span>Diskon</span>
+                                        <span>- Rp {{ number_format($order->discount, 0, ',', '.') }}</span>
+                                    </div>
+                                @endif --}}
+                                @if ($order->discount > 0)
+                                    <div class="flex justify-between text-green-600">
+                                        <span>
+                                            Diskon Voucher
+                                            @if ($order->promoCode?->code)
+                                                ({{ $order->promoCode->code }})
+                                            @endif
+                                        </span>
                                         <span>- Rp {{ number_format($order->discount, 0, ',', '.') }}</span>
                                     </div>
                                 @endif
@@ -248,7 +267,8 @@
                         Batalkan pesanan?
                     </h2>
                     <p class="mt-2 text-center text-sm leading-6 text-[#7d7068]">
-                        Pembayaran akan dihentikan dan stok pesanan dilepas. Kamu perlu memesan ulang jika berubah pikiran.
+                        Pembayaran akan dihentikan dan stok pesanan dilepas. Kamu perlu memesan ulang jika berubah
+                        pikiran.
                     </p>
 
                     <div class="mt-6 grid grid-cols-2 gap-3">

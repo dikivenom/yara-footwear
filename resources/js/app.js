@@ -1,5 +1,5 @@
 import "./bootstrap";
-import "flowbite";
+import { initFlowbite } from "flowbite";
 import "preline";
 
 // ─── Preline Init ─────────────────────────────────────────
@@ -13,13 +13,21 @@ function initPrelineComponents() {
     }
 }
 
-document.addEventListener('livewire:navigated', () => {
+// Flowbite sudah init sendiri saat halaman pertama dimuat penuh.
+// Init ulang hanya setelah wire:navigate, supaya elemen baru dapat dropdown-nya
+// dan instance tidak ganda.
+let firstNavigated = true;
+
+document.addEventListener("livewire:navigated", () => {
     initPrelineComponents();
-    
-    if (window.Flowbite) {
-        window.Flowbite.initDropdowns?.();
+
+    if (firstNavigated) {
+        firstNavigated = false;
+        return;
     }
+
+    initFlowbite();
 });
+
 document.addEventListener("livewire:updated", () => initPrelineComponents());
 document.addEventListener("livewire:init", () => initPrelineComponents());
-

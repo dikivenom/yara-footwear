@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
+use Aliziodev\Biteship\Enums\OrderStatus;
 
 #[Layout('layouts.app')]
 class OrderTracking extends Component
@@ -114,17 +115,25 @@ class OrderTracking extends Component
                 $this->order->courier
             );
 
-            $this->trackingData = [
-                'waybill_id' => $tracking->waybill_id ?? $this->order->tracking_number,
-                'courier' => ['name' => $tracking->courier_company ?? strtoupper($this->order->courier)],
-                'status' => $tracking->status->label(),
-                'history' => $tracking->history
+                        $this->trackingData = [
+                'waybill_id' => data_get($tracking, 'waybill_id') ?? $this->order->tracking_number,
+                'courier'    => ['name' => data_get($tracking, 'courier_company') ?? strtoupper($this->order->courier)],
+                'status'     => $this->trackingStatusLabel(data_get($tracking, 'status')),
+                'history'    => collect($tracking->history)
                     ->reverse()
-                    ->map(fn ($event) => [
-                        'note' => $event->note ?? '-',
-                        'updated_at' => $event->updatedAt?->toIso8601String(),
-                        'location' => null,
-                    ])
+                    ->map(function ($event) {
+                        $time = data_get($event, 'updated_at');
+                        $status = data_get($event, 'status');
+
+                        return [
+                            'status'     => $this->normalizeTrackingStatus($status),
+                            'title'      => $this->trackingHistoryTitle($status),
+                            'label'      => $this->trackingHistoryLabel($status),
+                            'note'       => $this->trackingHistoryNote($status, data_get($event, 'note')),
+                            'updated_at' => $time ? \Carbon\Carbon::parse($time)->toIso8601String() : null,
+                            'location'   => null,
+                        ];
+                    })
                     ->values()
                     ->all(),
             ];
@@ -155,6 +164,21 @@ class OrderTracking extends Component
         }
     }
 
+        // Status dari API tracking bisa berupa enum atau string biasa ("in_transit", dst.).
+    protected function trackingStatusLabel(mixed $status): string
+    {
+        if (is_object($status) && method_exists($status, 'label')) {
+            return $status->label();
+        }
+
+        $value = $status instanceof \BackedEnum ? $status->value : (string) $status;
+
+        // Biteship memakai "in_transit" untuk paket dalam perjalanan (sama dengan dropping_off).
+        $value = $value === 'in_transit' ? 'dropping_off' : $value;
+
+        return OrderStatus::tryFrom($value)?->label() ?? ($value ?: '-');
+    }
+
     // =========================================================================
     // Order Status Steps
     // =========================================================================
@@ -163,7 +187,47 @@ class OrderTracking extends Component
     {
         $o = $this->order;
 
-        $isClosed = in_array($o->status, [Order::STATUS_CANCELLED, Order::STATUS_EXPIRED], true);
+        if (in_array($o->status, [Order::STATUS_CANCELLED, Order::STATUS_EXPIRED], true)) {
+            $closedSteps = [
+                [
+                    'level' => 0,
+                    'label' => 'Pesanan Dibuat',
+                    'desc'  => 'Pesanan kamu sudah kami terima.',
+                    'at'    => $o->created_at,
+                    'state' => 'done',
+                ],
+            ];
+
+            if ($o->paid_at) {
+                $closedSteps[] = [
+                    'level' => 1,
+                    'label' => 'Pembayaran Diterima',
+                    'desc'  => 'Pembayaran sudah terkonfirmasi.',
+                    'at'    => $o->paid_at,
+                    'state' => 'done',
+                ];
+            }
+
+            $closedSteps[] = $o->status === Order::STATUS_CANCELLED
+                ? [
+                    'level' => 99,
+                    'label' => 'Pesanan Dibatalkan',
+                    'desc'  => $o->cancellation_reason
+                        ? "Alasan: {$o->cancellation_reason}"
+                        : 'Pesanan ini telah dibatalkan.',
+                    'at'    => $o->cancelled_at ?? $o->updated_at,
+                    'state' => 'cancelled',
+                ]
+                : [
+                    'level' => 99,
+                    'label' => 'Pesanan Kedaluwarsa',
+                    'desc'  => 'Batas waktu pembayaran telah berakhir.',
+                    'at'    => $o->expires_at ?? $o->updated_at,
+                    'state' => 'cancelled',
+                ];
+
+            return $closedSteps;
+        }
 
         $current = match ($o->status) {
             Order::STATUS_PENDING    => 0,
@@ -178,14 +242,29 @@ class OrderTracking extends Component
             ['level' => 0, 'label' => 'Pesanan Dibuat',       'desc' => 'Pesanan kamu sudah kami terima.',               'at' => $o->created_at],
             ['level' => 1, 'label' => 'Pembayaran Diterima',  'desc' => 'Pembayaran sudah terkonfirmasi.',                'at' => $o->paid_at],
             ['level' => 2, 'label' => 'Pesanan Diproses',     'desc' => 'Pesanan sedang disiapkan dan dikemas.',          'at' => null],
-            ['level' => 3, 'label' => 'Dalam Pengiriman',     'desc' => 'Pesanan sudah diserahkan ke kurir.',             'at' => $o->shipped_at],
-            ['level' => 4, 'label' => 'Pesanan Selesai',      'desc' => 'Pesanan sudah diterima.',                        'at' => $o->completed_at],
         ];
 
-        return array_map(function ($step) use ($current, $isClosed) {
-            if ($isClosed) {
-                $step['state'] = $step['level'] === 0 ? 'done' : 'upcoming';
-            } elseif ($step['level'] < $current || $current === 4) {
+        $shippingStatus = $this->normalizeTrackingStatus($o->shipping_status);
+        $hasPickupStep = in_array($shippingStatus, ['allocated', 'picking_up', 'picked'], true)
+            || in_array($o->status, [Order::STATUS_SHIPPED, Order::STATUS_COMPLETED], true);
+
+        if ($hasPickupStep && in_array($shippingStatus, ['allocated', 'picking_up', 'picked'], true)) {
+            $definitions[] = [
+                'level' => 2.5,
+                'label' => 'Dalam Penjemputan',
+                'desc'  => 'Kurir sedang menuju lokasi penjemputan paket.',
+                'at'    => null,
+            ];
+            if ($current === 2) {
+                $current = 2.5;
+            }
+        }
+
+        $definitions[] = ['level' => 3, 'label' => 'Dalam Pengiriman', 'desc' => 'Pesanan sudah diserahkan ke kurir.', 'at' => $o->shipped_at];
+        $definitions[] = ['level' => 4, 'label' => 'Pesanan Selesai',  'desc' => 'Pesanan sudah diterima.',            'at' => $o->completed_at];
+
+        return array_map(function ($step) use ($current) {
+            if ($step['level'] < $current || $current === 4) {
                 $step['state'] = 'done';
             } elseif ($step['level'] === $current) {
                 $step['state'] = 'current';
@@ -207,5 +286,72 @@ class OrderTracking extends Component
             'steps'    => $this->steps(),
             'isClosed' => in_array($this->order->status, [Order::STATUS_CANCELLED, Order::STATUS_EXPIRED], true),
         ]);
+    }
+
+    protected function trackingHistoryTitle(mixed $status): string
+    {
+        $value = $this->normalizeTrackingStatus($status);
+
+        return match ($value) {
+            'confirmed', 'scheduled', 'allocated' => 'Permintaan Pengiriman',
+            'picking_up', 'picked' => 'Pesanan Sedang Diproses',
+            'dropping_off', 'in_transit' => 'Pesanan Sedang Dalam Perjalanan',
+            'delivered' => 'Pesanan Telah Sampai',
+            'on_hold', 'return_in_transit', 'returned', 'rejected', 'disposed', 'courier_not_found' => 'Pengiriman Bermasalah',
+            default => 'Status Pengiriman',
+        };
+    }
+
+    protected function trackingHistoryLabel(mixed $status): string
+    {
+        $value = $this->normalizeTrackingStatus($status);
+
+        return match ($value) {
+            'confirmed' => 'Permintaan Diterima',
+            'scheduled' => 'Terjadwal',
+            'allocated' => 'Penjemputan Dijadwalkan',
+            'picking_up' => 'Penjemputan',
+            'picked' => 'Paket Sudah Dijemput',
+            'dropping_off', 'in_transit' => 'Perjalanan',
+            'delivered' => 'Tujuan',
+            'on_hold' => 'Ditahan',
+            'return_in_transit' => 'Dalam Pengembalian',
+            'returned' => 'Dikembalikan',
+            'rejected' => 'Ditolak oleh Admin',
+            'disposed' => 'Paket Dihancurkan',
+            'courier_not_found' => 'Kurir Tidak Ditemukan',
+            default => $this->trackingStatusLabel($status),
+        };
+    }
+
+    protected function trackingHistoryNote(mixed $status, mixed $note): string
+    {
+        $value = $this->normalizeTrackingStatus($status);
+
+        $translated = match ($value) {
+            'confirmed' => 'Permintaan pengiriman telah dikonfirmasi.',
+            'scheduled' => 'Penjemputan paket sudah dijadwalkan.',
+            'allocated' => 'Kurir telah dialokasikan dan siap menjemput paket.',
+            'picking_up' => 'Kurir sedang dalam perjalanan menuju lokasi penjemputan.',
+            'picked' => 'Paket sudah dijemput oleh kurir.',
+            'dropping_off', 'in_transit' => 'Paket sedang dalam perjalanan menuju alamat tujuan.',
+            'delivered' => 'Paket sudah berhasil dikirim kepada penerima.',
+            'on_hold' => 'Pengiriman ditahan sementara karena terdapat kendala pada pengiriman.',
+            'return_in_transit' => 'Paket sedang dikembalikan ke toko.',
+            'returned' => 'Paket sudah dikembalikan ke toko.',
+            'rejected' => 'Permintaan pengiriman ditolak oleh admin, bukan oleh pembeli atau kurir. Silakan hubungi kami untuk bantuan.',
+            'disposed' => 'Paket telah dimusnahkan oleh kurir.',
+            'courier_not_found' => 'Kurir belum dapat ditemukan.',
+            default => null,
+        };
+
+        return $translated ?? (is_string($note) && $note !== '' ? $note : '-');
+    }
+
+    protected function normalizeTrackingStatus(mixed $status): string
+    {
+        $value = $status instanceof \BackedEnum ? $status->value : (string) $status;
+
+        return $value === 'in_transit' ? 'dropping_off' : $value;
     }
 }

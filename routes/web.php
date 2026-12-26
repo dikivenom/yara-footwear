@@ -12,13 +12,17 @@ use App\Livewire\ProductDetail;
 use App\Livewire\ProductList;
 use App\Livewire\Sale;
 use App\Livewire\OrderTracking;
+use App\Http\Controllers\OrderLabelController;
+use App\Http\Controllers\ShippingLabelController;
 // use App\Services\CartService;
 // use App\Services\MidtransService;
 // use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 // use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
-
+use App\Livewire\PrivacyPolicy;
+use App\Livewire\TermsOfService;
+use Illuminate\Support\Facades\Schedule;
 
 // Route::group(['middleware' => 'guest'], function(){
 
@@ -36,6 +40,10 @@ Route::get('/kategori/{category:slug}', CategoryDetail::class)->name('categories
 Route::get('/sale', Sale::class)->name('sale');
 Route::get('/akun', Account::class)->name('account');
 Route::get('/keranjang', Cart::class)->name('cart');
+Route::get('/kebijakan-privasi', PrivacyPolicy::class)->name('privacy');
+Route::get('/syarat-ketentuan', TermsOfService::class)->name('terms');
+
+
 
 
 // Auth + customer only
@@ -60,3 +68,14 @@ Route::post('/logout', function () {
 
     return redirect('/');
 })->middleware('auth')->name('logout');
+
+
+Route::get('/cetak-label/{order:order_code}', OrderLabelController::class)
+    ->middleware('signed')
+    ->name('orders.label');
+
+Route::get('/pesanan/{order:order_code}/cetak-resi', ShippingLabelController::class)
+    ->middleware('signed')
+    ->name('orders.shipping-label');
+
+    Schedule::command('orders:expire')->everyMinute()->withoutOverlapping();

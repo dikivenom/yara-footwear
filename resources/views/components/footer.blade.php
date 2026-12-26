@@ -8,7 +8,7 @@
                 <p class="text-sm text-white/60 mb-4">Koleksi sepatu premium untuk gaya hidup modern Anda</p>
                 <div class="text-sm text-white/70 space-y-3">
                     <p class="flex items-center gap-2">
-                       <img src="{{ asset('img/icon-envelope.svg') }}" class="w-4 h-4" alt="Email">
+                        <img src="{{ asset('img/icon-envelope.svg') }}" class="w-4 h-4" alt="Email">
                         hello@yarafootwear.com
                     </p>
                     <p class="flex items-center gap-2">
@@ -16,12 +16,12 @@
                         +62 812-3456-7890
                     </p>
                     <p class="flex items-center gap-2">
-                       <img src="{{ asset('img/icon-location.svg') }}" class="w-4 h-4" alt="Location">
+                        <img src="{{ asset('img/icon-location.svg') }}" class="w-4 h-4" alt="Location">
                         Jakarta, Indonesia
                     </p>
                     <div class="mt-3 pt-3 border-t border-white/10">
                         <p class="flex items-center gap-2 text-xs text-white/50">
-                          <img src="{{ asset('img/icon-clock.svg') }}" class="w-4 h-4" alt="Clock">
+                            <img src="{{ asset('img/icon-clock.svg') }}" class="w-4 h-4" alt="Clock">
                             Senin - Sabtu: 09:00 - 22:00 WIB
                         </p>
                     </div>
@@ -77,16 +77,15 @@
             <div>
                 <h4 class="font-semibold text-sm tracking-wider text-white mb-4">INFORMASI</h4>
                 <ul class="space-y-2 text-sm text-white/70">
-                    <li><a href="#" class="hover:text-white transition-colors flex items-center gap-2"><i
+                    <li><a href="{{ route('privacy') }}"
+                            class="hover:text-white transition-colors flex items-center gap-2"><i
                                 class="fas fa-chevron-right text-[#c79375] w-4"></i>Kebijakan Privasi</a></li>
-                    <li><a href="#" class="hover:text-white transition-colors flex items-center gap-2"><i
+                    <li><a href="{{ route('terms') }}"
+                            class="hover:text-white transition-colors flex items-center gap-2"><i
                                 class="fas fa-chevron-right text-[#c79375] w-4"></i>Syarat & Ketentuan</a></li>
-                    <li><a href="#" class="hover:text-white transition-colors flex items-center gap-2"><i
+                    <li><a href="{{ route('home') }}#tentang"
+                            class="hover:text-white transition-colors flex items-center gap-2"><i
                                 class="fas fa-chevron-right text-[#c79375] w-4"></i>Tentang Kami</a></li>
-                    <li><a href="#" class="hover:text-white transition-colors flex items-center gap-2"><i
-                                class="fas fa-chevron-right text-[#c79375] w-4"></i>Hubungi Kami</a></li>
-                    <li><a href="#" class="hover:text-white transition-colors flex items-center gap-2"><i
-                                class="fas fa-chevron-right text-[#c79375] w-4"></i>Program Grosir</a></li>
                 </ul>
             </div>
         </div>

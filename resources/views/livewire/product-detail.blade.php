@@ -26,9 +26,35 @@
                 <h1 class="mt-2 text-2xl lg:text-3xl font-poppins font-semibold text-[#2b2019]">{{ $product->name }}
                 </h1>
 
+                @php
+                    $regularPrice = (int) $product->price;
+                    $onSale = $product->is_sale
+                        && $product->sale_price
+                        && (int) $product->sale_price < $regularPrice;
+                    $salePrice = $onSale ? (int) $product->sale_price : null;
+                    $discountPercent = $onSale ? (int) round((1 - $salePrice / $regularPrice) * 100) : 0;
+                @endphp
                 <div class="mt-4 flex items-center justify-between">
-                    <div class="text-2xl font-semibold text-[#2d1f16]">
-                        Rp {{ number_format((int) $product->price, 0, ',', '.') }}
+                    <div>
+                        @if ($onSale)
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-2xl font-semibold text-[#DE2C52]">
+                                    Rp {{ number_format($salePrice, 0, ',', '.') }}
+                                </span>
+                                <span class="text-base text-[#b9aaa2] line-through">
+                                    Rp {{ number_format($regularPrice, 0, ',', '.') }}
+                                </span>
+                                @if ($discountPercent > 0)
+                                    <span class="px-2 py-0.5 rounded-md bg-[#DE2C52] text-white text-xs font-semibold">
+                                        -{{ $discountPercent }}%
+                                    </span>
+                                @endif
+                            </div>
+                        @else
+                            <div class="text-2xl font-semibold text-[#2d1f16]">
+                                Rp {{ number_format($regularPrice, 0, ',', '.') }}
+                            </div>
+                        @endif
                     </div>
                     {{-- Ganti tombol statis dengan component: --}}
                     @livewire('wishlist-button', ['productId' => $product->id], key('wishlist-' . $product->id))

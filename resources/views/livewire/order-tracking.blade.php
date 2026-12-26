@@ -22,6 +22,13 @@
             </div>
         @endif
 
+        @if ($order->shipping_problem)
+            <div class="mb-4 p-4 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-800">
+                <p class="font-semibold">Status pengiriman: {{ $order->shipping_status_label }}</p>
+                <p class="mt-1">{{ $order->shipping_problem }}</p>
+            </div>
+        @endif
+
         {{-- Info pengiriman --}}
         <div class="bg-white rounded-xl border border-[#ece5df] p-5 mb-4">
             <h2 class="font-semibold text-[#2b2019] mb-4">Informasi Pengiriman</h2>
@@ -31,6 +38,10 @@
                     <span class="text-[#4d3a2f]">
                         {{ $order->courier ? strtoupper($order->courier) . ' ' . $order->shipping_service : '-' }}
                     </span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-[#9d8f84]">Status Kurir</span>
+                    <span class="text-[#4d3a2f]">{{ $order->shipping_status_label ?? 'Menunggu pemrosesan' }}</span>
                 </div>
                 <div class="flex justify-between items-center gap-3" x-data="{ copied: false }">
                     <span class="text-[#9d8f84]">Nomor Resi</span>
@@ -71,10 +82,8 @@
                                 Memuat...
                             </span>
                         </button>
-
-                        @if ($order->biteshipOrder?->biteship_order_id)
-                            <a href="https://track.biteship.com/{{ $order->biteshipOrder->biteship_order_id }}"
-                                target="_blank" rel="noopener noreferrer"
+                        @if ($order->biteship_tracking_url)
+                            <a href="{{ $order->biteship_tracking_url }}" target="_blank" rel="noopener noreferrer"
                                 class="inline-flex items-center gap-2 px-4 py-2 border border-[#e5ddd6] bg-white text-[#4d3a2f] text-sm rounded-xl hover:border-[#c79375] hover:bg-[#faf6f2] transition">
                                 <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
                                 Lacak di Biteship
@@ -137,19 +146,55 @@
                                 @endunless
 
                                 {{-- Dot --}}
-                                @if ($isFirst)
+                                @if (($event['status'] ?? '') === 'delivered')
                                     <span
-                                        class="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#c79375] text-white">
-                                        <i class="fa-solid fa-location-dot text-xs"></i>
+                                        class="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#353330]">
+                                        <img src="{{ asset('img/icon-check-white.svg') }}" alt="Sudah sampai tujuan"
+                                            class="h-4 w-4">
+                                    </span>
+                                @elseif (in_array($event['status'] ?? '', ['allocated', 'picking_up', 'picked', 'dropping_off', 'in_transit'], true))
+                                    <span
+                                        class="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#353330]">
+                                        <img src="{{ asset('img/icon-shipping.svg') }}" alt="Sedang dalam perjalanan"
+                                            class="h-4 w-4">
+                                    </span>
+                                @elseif (in_array($event['status'] ?? '', ['confirmed', 'scheduled'], true))
+                                    <span
+                                        class="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#353330]">
+                                        <img src="{{ asset('img/icon-location.svg') }}" alt="Permintaan pengiriman"
+                                            class="h-4 w-4">
+                                    </span>
+                                @elseif (($event['status'] ?? '') === 'on_hold')
+                                    <span
+                                        class="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#353330]">
+                                        <img src="{{ asset('img/icon-clock.svg') }}" alt="Pengiriman ditahan"
+                                            class="h-4 w-4">
+                                    </span>
+                                @elseif ($isFirst)
+                                    <span
+                                        class="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#353330]">
+                                        <img src="{{ asset('img/icon-location.svg') }}" alt="Status pengiriman"
+                                            class="h-4 w-4">
                                     </span>
                                 @else
                                     <span
-                                        class="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white border-2 border-[#e5ddd6]"></span>
+                                        class="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#c79375] border-2 border-[#c79375]"></span>
                                 @endif
 
                                 <div class="flex-1 min-w-0 -mt-0.5">
+                                    @if (!empty($event['updated_at']))
+                                        <p class="text-xs text-[#9d8f84] mb-0.5">
+                                            {{ \Carbon\Carbon::parse($event['updated_at'])->translatedFormat('d M') }}
+                                        </p>
+                                    @endif
                                     <p
                                         class="text-sm {{ $isFirst ? 'font-semibold text-[#2b2019]' : 'text-[#4d3a2f]' }}">
+                                        {{ $event['title'] ?? 'Status Pengiriman' }}
+                                    </p>
+                                    <p class="text-sm font-semibold text-[#2b2019] mt-0.5">
+                                        {{ $event['label'] ?? '-' }}
+                                    </p>
+                                    <p class="text-sm text-[#9d8f84] mt-0.5">
                                         {{ $event['note'] }}
                                     </p>
                                     @if (!empty($event['location']))
@@ -157,7 +202,7 @@
                                     @endif
                                     @if (!empty($event['updated_at']))
                                         <p class="text-xs text-[#8a5c44] mt-0.5">
-                                            {{ \Carbon\Carbon::parse($event['updated_at'])->translatedFormat('d F Y, H:i') }}
+                                            {{ \Carbon\Carbon::parse($event['updated_at'])->translatedFormat('H:i') }}
                                             WIB
                                         </p>
                                     @endif
@@ -180,6 +225,15 @@
                     @php
                         $isLast = $loop->last;
                         $lineClass = $step['state'] === 'done' ? 'bg-[#353330]' : 'bg-[#e5ddd6]';
+                        $stepIcon = match ($step['label']) {
+                            'Pesanan Dibuat' => 'img/icon-box-check-white.svg',
+                            'Pesanan Diproses' => 'img/icon-box-process-white.svg',
+                            'Pembayaran Diterima' => 'img/icon-credit-card-check-white.svg',
+                            'Dalam Penjemputan' => 'img/icon-shipping.svg',
+                            'Dalam Pengiriman' => 'img/icon-shipping.svg',
+                            'Pesanan Selesai' => 'img/icon-check-white.svg',
+                            default => null,
+                        };
                     @endphp
                     <li class="relative flex gap-4 {{ $isLast ? '' : 'pb-7' }}">
                         @unless ($isLast)
@@ -187,7 +241,18 @@
                         @endunless
 
                         {{-- Penanda --}}
-                        @if ($step['state'] === 'done')
+                        @if ($step['state'] === 'cancelled')
+                            <span style="background-color: #ef4444;"
+                                class="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-red-500 text-white">
+                                <img src="{{ asset('img/icon-box-cancel.svg') }}" alt="{{ $step['label'] }}"
+                                    class="h-4 w-4">
+                            </span>
+                        @elseif (in_array($step['state'], ['done', 'current'], true) && $stepIcon)
+                            <span
+                                class="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#353330] text-white">
+                                <img src="{{ asset($stepIcon) }}" alt="{{ $step['label'] }}" class="h-4 w-4">
+                            </span>
+                        @elseif ($step['state'] === 'done')
                             <span
                                 class="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#353330] text-white">
                                 <i class="fa-solid fa-check text-xs"></i>
@@ -204,7 +269,7 @@
 
                         <div class="flex-1 min-w-0 -mt-0.5">
                             <p
-                                class="text-sm font-semibold {{ $step['state'] === 'upcoming' ? 'text-[#b9aaa2]' : 'text-[#2b2019]' }}">
+                                class="text-sm font-semibold {{ $step['state'] === 'cancelled' ? 'text-red-600' : ($step['state'] === 'upcoming' ? 'text-[#b9aaa2]' : 'text-[#2b2019]') }}">
                                 {{ $step['label'] }}
                             </p>
                             <p
@@ -214,6 +279,12 @@
                             @if ($step['at'])
                                 <p class="text-xs text-[#8a5c44] mt-1">
                                     {{ $step['at']->translatedFormat('d F Y, H:i') }} WIB
+                                </p>
+                            @endif
+                            @if ($step['state'] === 'current' && $order->shipping_status_label && $step['label'] !== 'Dalam Penjemputan')
+                                <p
+                                    class="inline-block mt-1.5 px-2 py-0.5 rounded-full bg-[#f5ede7] text-[#8a5c44] text-xs font-medium">
+                                    Status: {{ $order->shipping_status_label }}
                                 </p>
                             @endif
                         </div>
@@ -231,7 +302,8 @@
                         <img src="{{ $detail->product->thumbnail_url }}" alt="{{ $detail->product->name }}"
                             class="w-14 h-14 object-cover rounded-lg border border-[#ece5df] shrink-0">
                         <div class="flex-1 min-w-0">
-                            <p class="text-sm font-medium text-[#2b2019] line-clamp-2">{{ $detail->product->name }}</p>
+                            <p class="text-sm font-medium text-[#2b2019] line-clamp-2">{{ $detail->product->name }}
+                            </p>
                             <p class="text-xs text-[#9d8f84] mt-0.5">
                                 {{ $detail->productVariant->color->name ?? '-' }}
                                 · {{ $detail->productVariant->size->size ?? '-' }}

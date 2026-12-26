@@ -32,11 +32,6 @@ class CreateBiteshipShipment implements ShouldQueue, ShouldBeUnique
     /** Jeda antar percobaan ulang (detik). */
     public array $backoff = [30, 60, 300, 900];
 
-    /** Berat & dimensi default per pasang sendal beserta kotaknya. */
-    private const ITEM_WEIGHT_GRAM = 500;
-    private const ITEM_LENGTH_CM   = 30;
-    private const ITEM_WIDTH_CM    = 20;
-    private const ITEM_HEIGHT_CM   = 10;
 
     public function __construct(public Order $order)
     {
@@ -92,9 +87,10 @@ class CreateBiteshipShipment implements ShouldQueue, ShouldBeUnique
 
     private function shouldCreateShipment(?Order $order): bool
     {
-        return $order
-            && $order->payment_status === 'paid'
-            && ! $order->biteshipOrder;
+         return $order
+        && $order->payment_status === 'paid'
+        && in_array($order->status, [Order::STATUS_PAID, Order::STATUS_PROCESSING], true)
+        && ! $order->biteshipOrder;
     }
 
     private function buildRequest(Order $order): OrderRequest
@@ -107,16 +103,24 @@ class CreateBiteshipShipment implements ShouldQueue, ShouldBeUnique
             ->courier((string) $order->courier, (string) $order->shipping_service)
             ->referenceId($order->order_code);
 
-        foreach ($order->orderDetails as $detail) {
-            $request->addItem([
-                'name'     => $detail->product?->name ?? 'Sendal',
-                'value'    => (int) $detail->price,
-                'weight'   => self::ITEM_WEIGHT_GRAM,
-                'quantity' => (int) $detail->quantity,
-                'length'   => self::ITEM_LENGTH_CM,
-                'width'    => self::ITEM_WIDTH_CM,
-                'height'   => self::ITEM_HEIGHT_CM,
-            ]);
+        $originLat = config('biteship.default_origin.latitude');
+        $originLng = config('biteship.default_origin.longitude');
+        if ($originLat !== null && $originLng !== null && $originLat !== '' && $originLng !== '') {
+            $request->originCoordinate((float) $originLat, (float) $originLng);
+        }
+
+        if ($order->destination_latitude !== null && $order->destination_longitude !== null) {
+            $request->destinationCoordinate((float) $order->destination_latitude, (float) $order->destination_longitude);
+        }
+
+        $lines = $order->orderDetails->map(fn ($detail) => [
+            'name'  => $detail->product?->name ?? 'Sendal',
+            'value' => (int) $detail->price,
+            'qty'   => (int) $detail->quantity,
+        ])->all();
+
+        foreach (\App\Support\ShipmentParcel::items($lines, config('biteship.default_item'), config('biteship.parcel_sizes', [])) as $item) {
+            $request->addItem($item);
         }
 
         return $request;

@@ -5,7 +5,6 @@
 @import "tailwindcss";
 /* @import "flowbite"; */
 
-
 /* Preline UI */
 @import "../../node_modules/preline/variants.css";
 
@@ -17,7 +16,6 @@
 @source "../../node_modules/flowbite";
 
 @source "../views";
-
 
 @theme {
     --font-sans:
@@ -33,6 +31,13 @@
 /* Prevent layout shift when scrollbar disappears */
 html {
     scrollbar-gutter: stable;
+    scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
 }
 
 /* Hide scrollbar but allow scrolling */
@@ -44,4 +49,3 @@ html {
 .scrollbar-hide::-webkit-scrollbar {
     display: none;
 }
-

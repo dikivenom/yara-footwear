@@ -60,6 +60,9 @@ services:
   ngrok:
     image: ngrok/ngrok:latest
     container_name: yara_ngrok
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
     restart: unless-stopped
     command: http nginx:80 --url=${NGROK_DOMAIN}
     environment:

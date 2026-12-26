@@ -266,6 +266,8 @@ class CheckoutService
                 'city' => $customerData['city'],
                 'post_code' => $customerData['post_code'],
                 'destination_area_id' => $customerData['destination_area_id'] ?? null,
+                'destination_latitude' => $customerData['destination_latitude'] ?? null,
+                'destination_longitude' => $customerData['destination_longitude'] ?? null,
                 'courier' => $customerData['courier'] ?? null,
                 'shipping_service' => $customerData['shipping_service'] ?? null,
                 'subtotal' => $totals['subtotal'],
@@ -371,6 +373,12 @@ class CheckoutService
         foreach ($lockedOrder->orderDetails as $detail) {
             ProductVariant::where('id', $detail->product_variant_id)
                 ->increment('stock', $detail->quantity);
+        }
+
+        if ($lockedOrder->promo_code_id) {
+            PromoCode::where('id', $lockedOrder->promo_code_id)
+                ->where('used_count', '>', 0)
+                ->decrement('used_count');
         }
 
         $lockedOrder->update(['status' => $status, 'payment_status' => $paymentStatus]);

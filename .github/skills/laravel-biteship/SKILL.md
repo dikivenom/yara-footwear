@@ -133,3 +133,7 @@ dengan rate limit dan `try/catch`.
 3. Alur end-to-end: checkout → bayar sandbox Midtrans → `CreateBiteshipShipment DONE` di log
    queue → order muncul di dashboard Biteship → ubah status di dashboard (Mode Testing) →
    webhook 200 di inspector ngrok → `orders.tracking_number` & `status` berubah.
+
+   - Middleware `NormalizeBiteshipStatus` menerjemahkan `in_transit` → `dropping_off` dan
+  mengabaikan (200) status yang tidak dikenal. Jangan dihapus: enum OrderStatus package
+  tidak memuat `in_transit` dan akan membuat webhook 500.

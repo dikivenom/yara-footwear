@@ -1,4 +1,5 @@
 <div>
+    {{-- wishlist-button.blade.php --}}
     <button type="button" wire:click.stop="toggle" class="flex items-center justify-center w-7 h-7 rounded-full transition cursor-pointer
             {{ $isWishlisted ? 'bg-[#EB94B7] text-white' : 'bg-black/20 hover:bg-black/40 text-white' }}">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="{{ $isWishlisted ? 'currentColor' : 'none' }}">

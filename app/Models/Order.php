@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
+use Aliziodev\Biteship\Enums\OrderStatus;
+use App\Support\ShipmentStatus;
 
 class Order extends Model
 {
@@ -38,6 +40,8 @@ use HasBiteship;
 
         // shipping
         'destination_area_id',
+        'destination_latitude',
+        'destination_longitude',
         'courier',
         'shipping_service',
         'tracking_number',
@@ -54,13 +58,20 @@ use HasBiteship;
         // status
         'status',
         'expires_at',
+        'cancelled_at',
+        'cancelled_by',
+        'cancellation_reason',
+        'refund_status',
+        'refunded_at',
     ];
 
-    protected $casts = [
-        'expires_at' => 'datetime',
-        'paid_at'    => 'datetime',
-        'shipped_at' => 'datetime',
+  protected $casts = [
+        'expires_at'   => 'datetime',
+        'paid_at'      => 'datetime',
+        'shipped_at'   => 'datetime',
         'completed_at' => 'datetime',
+        'cancelled_at' => 'datetime',
+        'refunded_at'  => 'datetime',
     ];
 
     // Alamat lengkap untuk ditampilkan; kode pos tidak diulang
@@ -136,6 +147,20 @@ use HasBiteship;
         );
     }
 
+    // Label status kurir dalam Bahasa Indonesia, mis. "Ditahan".
+protected function shippingStatusLabel(): Attribute
+{
+    return Attribute::get(fn () => $this->shipping_status
+        ? (OrderStatus::tryFrom($this->shipping_status)?->label() ?? $this->shipping_status)
+        : null);
+}
+
+// Pesan untuk pembeli kalau pengiriman bermasalah (ditahan, retur, dibatalkan, dst.).
+protected function shippingProblem(): Attribute
+{
+    return Attribute::get(fn () => ShipmentStatus::problemMessage($this->shipping_status));
+}
+
     public function scopePending($query)
     {
         return $query->where('status', self::STATUS_PENDING);
@@ -159,5 +184,27 @@ use HasBiteship;
     public function getRouteKeyName(): string
     {
         return 'order_code';
+    }
+
+    public function canBeCancelledByAdmin(): bool
+    {
+        if (in_array($this->status, [
+            self::STATUS_SHIPPED,
+            self::STATUS_COMPLETED,
+            self::STATUS_CANCELLED,
+            self::STATUS_EXPIRED,
+        ], true)) {
+            return false;
+        }
+
+        if ($this->biteshipOrder) {
+            if ($this->biteshipOrder->picked_at !== null) {
+                return false;
+            }
+
+            return $this->biteshipOrder->canCancel();
+        }
+
+        return true;
     }
 }

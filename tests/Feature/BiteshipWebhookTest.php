@@ -172,3 +172,24 @@ it('menyimpan resi tanpa memundurkan pesanan yang sudah dikirim', function () {
         ->tracking_number->toBe('JNE888')
         ->status->toBe(Order::STATUS_SHIPPED);
 });
+
+
+it('memproses pesanan saat kurir menuju lokasi penjemputan', function () {
+    $order = makeShippingOrder(Order::STATUS_PAID);
+
+    (new SyncShipmentStatus)->handle(statusEvent('BITESHIP-TEST-001', 'picking_up'));
+
+    expect($order->fresh()->status)->toBe(Order::STATUS_PROCESSING);
+});
+
+it('mencatat status bermasalah tanpa mengubah status pesanan', function (string $shipmentStatus) {
+    $order = makeShippingOrder(Order::STATUS_SHIPPED);
+
+    (new SyncShipmentStatus)->handle(statusEvent('BITESHIP-TEST-001', $shipmentStatus));
+
+    $order = $order->fresh();
+
+    expect($order->status)->toBe(Order::STATUS_SHIPPED)
+        ->and($order->shipping_status)->toBe($shipmentStatus)
+        ->and($order->shipping_problem)->not->toBeNull();
+})->with(['on_hold', 'return_in_transit', 'returned', 'rejected', 'disposed', 'courier_not_found', 'cancelled']);
