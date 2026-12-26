@@ -1,13 +1,25 @@
 *.log
+*.pem
+*.sql
+*.sql.gz
+*.sqlite
+*.sqlite3
 .DS_Store
 .env
-.env.backup
-.env.production
+.env.*
+!.env.example
 .phpactor.json
 .phpunit.result.cache
+/.bash_history
+/.cache
+/.composer
+/.config
 /.fleet
 /.idea
+/.lesshst
+/.local
 /.nova
+/.npm
 /.phpunit.cache
 /.vscode
 /.zed
@@ -23,3 +35,6 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 UnitTest.txt
+
+# Uncomment hanya jika berisi konfigurasi/kredensial lokal saja
+/docker-compose.override.yml
