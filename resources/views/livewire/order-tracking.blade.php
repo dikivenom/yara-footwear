@@ -229,6 +229,7 @@
                             'Pesanan Dibuat' => 'img/icon-box-check-white.svg',
                             'Pesanan Diproses' => 'img/icon-box-process-white.svg',
                             'Pembayaran Diterima' => 'img/icon-credit-card-check-white.svg',
+                            'Dalam Penjemputan' => 'img/icon-shipping.svg',
                             'Dalam Pengiriman' => 'img/icon-shipping.svg',
                             'Pesanan Selesai' => 'img/icon-check-white.svg',
                             default => null,
@@ -241,9 +242,10 @@
 
                         {{-- Penanda --}}
                         @if ($step['state'] === 'cancelled')
-                            <span
+                            <span style="background-color: #ef4444;"
                                 class="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-red-500 text-white">
-                                <i class="fa-solid fa-xmark text-xs"></i>
+                                <img src="{{ asset('img/icon-box-cancel.svg') }}" alt="{{ $step['label'] }}"
+                                    class="h-4 w-4">
                             </span>
                         @elseif (in_array($step['state'], ['done', 'current'], true) && $stepIcon)
                             <span
@@ -279,7 +281,7 @@
                                     {{ $step['at']->translatedFormat('d F Y, H:i') }} WIB
                                 </p>
                             @endif
-                            @if ($step['state'] === 'current' && $order->shipping_status_label)
+                            @if ($step['state'] === 'current' && $order->shipping_status_label && $step['label'] !== 'Dalam Penjemputan')
                                 <p
                                     class="inline-block mt-1.5 px-2 py-0.5 rounded-full bg-[#f5ede7] text-[#8a5c44] text-xs font-medium">
                                     Status: {{ $order->shipping_status_label }}

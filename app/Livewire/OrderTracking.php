@@ -242,9 +242,26 @@ class OrderTracking extends Component
             ['level' => 0, 'label' => 'Pesanan Dibuat',       'desc' => 'Pesanan kamu sudah kami terima.',               'at' => $o->created_at],
             ['level' => 1, 'label' => 'Pembayaran Diterima',  'desc' => 'Pembayaran sudah terkonfirmasi.',                'at' => $o->paid_at],
             ['level' => 2, 'label' => 'Pesanan Diproses',     'desc' => 'Pesanan sedang disiapkan dan dikemas.',          'at' => null],
-            ['level' => 3, 'label' => 'Dalam Pengiriman',     'desc' => 'Pesanan sudah diserahkan ke kurir.',             'at' => $o->shipped_at],
-            ['level' => 4, 'label' => 'Pesanan Selesai',      'desc' => 'Pesanan sudah diterima.',                        'at' => $o->completed_at],
         ];
+
+        $shippingStatus = $this->normalizeTrackingStatus($o->shipping_status);
+        $hasPickupStep = in_array($shippingStatus, ['allocated', 'picking_up', 'picked'], true)
+            || in_array($o->status, [Order::STATUS_SHIPPED, Order::STATUS_COMPLETED], true);
+
+        if ($hasPickupStep && in_array($shippingStatus, ['allocated', 'picking_up', 'picked'], true)) {
+            $definitions[] = [
+                'level' => 2.5,
+                'label' => 'Dalam Penjemputan',
+                'desc'  => 'Kurir sedang menuju lokasi penjemputan paket.',
+                'at'    => null,
+            ];
+            if ($current === 2) {
+                $current = 2.5;
+            }
+        }
+
+        $definitions[] = ['level' => 3, 'label' => 'Dalam Pengiriman', 'desc' => 'Pesanan sudah diserahkan ke kurir.', 'at' => $o->shipped_at];
+        $definitions[] = ['level' => 4, 'label' => 'Pesanan Selesai',  'desc' => 'Pesanan sudah diterima.',            'at' => $o->completed_at];
 
         return array_map(function ($step) use ($current) {
             if ($step['level'] < $current || $current === 4) {

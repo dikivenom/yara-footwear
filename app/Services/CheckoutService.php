@@ -375,6 +375,12 @@ class CheckoutService
                 ->increment('stock', $detail->quantity);
         }
 
+        if ($lockedOrder->promo_code_id) {
+            PromoCode::where('id', $lockedOrder->promo_code_id)
+                ->where('used_count', '>', 0)
+                ->decrement('used_count');
+        }
+
         $lockedOrder->update(['status' => $status, 'payment_status' => $paymentStatus]);
     });
 }

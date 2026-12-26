@@ -57,6 +57,12 @@
                                 <span class="text-[#4d3a2f]">{{ $order->created_at->format('d M Y, H:i') }}</span>
                             </div>
                             <div class="flex justify-between">
+                                <span class="text-[#9d8f84]">Status Pesanan</span>
+                                <span class="px-2 py-0.5 rounded-full text-xs font-medium {{ $statusColor }}">
+                                    {{ ucfirst($order->status) }}
+                                </span>
+                            </div>
+                            <div class="flex justify-between">
                                 <span class="text-[#9d8f84]">Status Pembayaran</span>
                                 <span class="px-2 py-0.5 rounded-full text-xs font-medium {{ $paymentColor }}">
                                     {{ ucfirst($order->payment_status) }}

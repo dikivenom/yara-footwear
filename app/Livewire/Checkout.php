@@ -81,13 +81,17 @@ public ?float $destinationLng = null;
         $this->isBuyNow = $cartService->getCheckoutMode() === 'buy_now'
             && $cartService->getBuyNowItem() !== null;
 
+        if ($this->redirectIfAlreadyPaid()) {
+            return;
+        }
+
         $this->restoreDraft(); // Pulihkan input yang sempat diisi sebelum refresh/tutup tab
     }
 
     // Dipanggil Livewire setiap property berubah — dipakai untuk auto-save draft.
     public function updated($property): void
     {
-        if (in_array($property, ['phone', 'address', 'postCode', 'postalQuery', 'cityId', 'courier'])) {
+        if (in_array($property, ['name', 'phone', 'address', 'postCode', 'postalQuery', 'cityId', 'courier'])) {
             $this->saveDraft();
         }
     }
@@ -97,6 +101,7 @@ public ?float $destinationLng = null;
     {
         session([
             $this->draftSessionKey => [
+                'name' => $this->name,
                 'phone' => $this->phone,
                 'address' => $this->address,
                 'postCode' => $this->postCode,
@@ -123,6 +128,7 @@ public ?float $destinationLng = null;
             return;
         }
 
+        $this->name = $draft['name'] ?? $this->name;
         $this->phone = $draft['phone'] ?? '';
         $this->address = $draft['address'] ?? '';
         $this->postCode = $draft['postCode'] ?? '';
@@ -147,6 +153,34 @@ $this->districtName = $draft['districtName'] ?? '';
     protected function clearDraft(): void
     {
         session()->forget($this->draftSessionKey);
+    }
+
+    // Kalau pesanan terakhir ternyata sudah dibayar (mis. halaman di-refresh saat popup
+    // Midtrans terbuka), arahkan ke detail pesanan supaya tidak checkout dua kali.
+    protected function redirectIfAlreadyPaid(): bool
+    {
+        $order = \App\Models\Order::where('id', session($this->pendingOrderSessionKey))
+            ->where('user_id', Auth::id())
+            ->where('payment_status', 'paid')
+            ->first();
+
+        if (! $order) {
+            return false;
+        }
+
+        session()->forget($this->pendingOrderSessionKey);
+
+        // Keranjang berisi barang lain berarti belanja baru: jangan diarahkan.
+        $cart = $this->cartSignature();
+
+        if ($cart !== [] && $cart !== $this->orderSignature($order)) {
+            return false;
+        }
+
+        $this->clearDraft();
+        $this->redirect(route('orders.show', $order->order_code), navigate: true);
+
+        return true;
     }
 
     // === ALAMAT & WILAYAH ===
@@ -743,8 +777,6 @@ protected function calculateShipping(): void
 
             $snapData = app(MidtransService::class)->createSnapToken($order);
 
-            $this->clearDraft();
-
             $this->dispatch(
                 'open-midtrans-snap',
                 token: $snapData['snap_token'],
@@ -878,10 +910,21 @@ protected function findReusableOrder(int $verifiedDiscount): ?\App\Models\Order
         && (string) $order->name === $this->name
         && (string) $order->phone === $this->phone;
 
-    // Isi/alamat/harga berbeda: buat pesanan baru, tapi JANGAN melepas pesanan lama.
-    // Pesanan lama tetap pending sampai dibayar atau kedaluwarsa sendiri, supaya tidak
-    // hilang diam-diam dan transaksi Midtrans-nya tidak jadi yatim.
-    if (!$sameItems || !$samePricing || !$sameDestination) {
+    if (! $sameItems) {
+        session()->forget($this->pendingOrderSessionKey);
+
+        return null;
+    }
+
+    if (! $samePricing || ! $sameDestination) {
+        // Pastikan transaksi lama tidak bisa dibayar sebelum diganti.
+        try {
+            app(MidtransService::class)->cancelTransaction($order);
+        } catch (\Exception $e) {
+            throw new \Exception("Pesanan {$order->order_code} mungkin sudah dibayar. Cek di Pesanan Saya sebelum checkout lagi.");
+        }
+
+        app(CheckoutService::class)->releaseReservation($order, \App\Models\Order::STATUS_CANCELLED, 'failed');
         session()->forget($this->pendingOrderSessionKey);
 
         return null;

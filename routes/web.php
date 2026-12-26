@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use App\Livewire\PrivacyPolicy;
 use App\Livewire\TermsOfService;
+use Illuminate\Support\Facades\Schedule;
 
 // Route::group(['middleware' => 'guest'], function(){
 
@@ -41,6 +42,8 @@ Route::get('/akun', Account::class)->name('account');
 Route::get('/keranjang', Cart::class)->name('cart');
 Route::get('/kebijakan-privasi', PrivacyPolicy::class)->name('privacy');
 Route::get('/syarat-ketentuan', TermsOfService::class)->name('terms');
+
+
 
 
 // Auth + customer only
@@ -74,3 +77,5 @@ Route::get('/cetak-label/{order:order_code}', OrderLabelController::class)
 Route::get('/pesanan/{order:order_code}/cetak-resi', ShippingLabelController::class)
     ->middleware('signed')
     ->name('orders.shipping-label');
+
+    Schedule::command('orders:expire')->everyMinute()->withoutOverlapping();
