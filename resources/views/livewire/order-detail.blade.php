@@ -218,7 +218,15 @@
                                     <img src="{{ asset('img/icon-check.svg') }}" alt="" class="w-6 h-6">
                                 </div>
                                 <p class="text-sm font-medium text-green-700">Pembayaran Berhasil</p>
-                                <p class="text-xs text-[#9d8f84] mt-1">Pesanan sedang diproses</p>
+                                <p class="text-xs text-[#9d8f84] mt-1">
+                                    @if ($order->status === \App\Models\Order::STATUS_COMPLETED)
+                                        Pesanan sudah sampai dan selesai
+                                    @elseif ($order->status === \App\Models\Order::STATUS_SHIPPED)
+                                        Pesanan sedang dalam pengiriman
+                                    @else
+                                        Pesanan sedang diproses
+                                    @endif
+                                </p>
                             </div>
                         @elseif (in_array($order->status, ['expired', 'cancelled'], true))
                             <div class="border-t border-[#ece5df] pt-4 text-center space-y-3">

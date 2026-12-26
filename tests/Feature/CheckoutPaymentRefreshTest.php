@@ -166,3 +166,16 @@ it('tidak membuat pesanan baru kalau transaksi lama mungkin sudah dibayar', func
     expect($order->fresh()->status)->toBe(Order::STATUS_PENDING)
         ->and($variant->fresh()->stock)->toBe(5);
 });
+
+it('tidak mengarahkan kalau pelanggan membeli barang yang sama lagi', function () {
+    $variant = refreshVariant();
+    $order = refreshOrder($this->user->id, $variant, [
+        'status' => Order::STATUS_PROCESSING,
+        'payment_status' => 'paid',
+    ]);
+    session(['checkout_pending_order_id' => $order->id]);
+
+    addToCartForRefresh($variant);
+
+    Livewire::test(Checkout::class)->assertNoRedirect();
+});

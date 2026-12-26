@@ -6,6 +6,7 @@ use App\Models\Cart;
 use App\Models\CartItem;
 use App\Models\Order;
 use App\Models\ProductVariant;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 class CartService
@@ -90,7 +91,7 @@ class CartService
         // Anggap kadaluarsa setelah 15 menit.
         if (
             isset($item['set_at']) &&
-            now()->diffInMinutes($item['set_at']) > 15
+            Carbon::parse($item['set_at'])->addMinutes(15)->isPast()
         ) {
             session()->forget('buy_now');
 

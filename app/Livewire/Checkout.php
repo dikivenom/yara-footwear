@@ -165,6 +165,7 @@ $this->districtName = $draft['districtName'] ?? '';
         $order = Order::where('id', session($this->pendingOrderSessionKey))
             ->where('user_id', Auth::id())
             ->where('payment_status', 'paid')
+            ->whereIn('status', [Order::STATUS_PAID, Order::STATUS_PROCESSING])
             ->first();
 
         if (! $order) {
