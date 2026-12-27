@@ -4,9 +4,9 @@ namespace App\Services;
 
 use Aliziodev\Biteship\Facades\Biteship;
 use App\Models\Order;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 use Midtrans\Config as MidtransConfig;
 use Midtrans\Transaction;
 
@@ -37,6 +37,27 @@ class OrderCancellationService
         bool $attemptMidtransRefund = true,
         string $biteshipReasonCode = 'others'
     ): void {
+        // Satu pesanan hanya boleh diproses satu pembatalan dalam satu waktu (dua tab / klik ganda).
+        $lock = Cache::lock('order-cancel:' . $order->id, 120);
+
+        if (! $lock->get()) {
+            throw new \RuntimeException('Pembatalan pesanan ini sedang diproses. Tunggu sebentar lalu muat ulang halaman.');
+        }
+
+        try {
+            $this->performCancellation($order, $reason, $restoreStock, $attemptMidtransRefund, $biteshipReasonCode);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function performCancellation(
+        Order $order,
+        string $reason,
+        bool $restoreStock,
+        bool $attemptMidtransRefund,
+        string $biteshipReasonCode
+    ): void {
         $order->refresh();
 
         if (in_array($order->status, [
@@ -62,6 +83,7 @@ class OrderCancellationService
         $this->configureMidtrans();
         $midtransId   = $order->midtrans_order_id ?: $order->order_code;
         $refundStatus = 'none';
+        $wasPending   = $order->payment_status === 'pending';
 
         if ($order->payment_status === 'pending') {
             $this->cancelPendingTransaction($order, $midtransId);
@@ -72,10 +94,17 @@ class OrderCancellationService
         }
 
         // 3. Perbarui order dan kembalikan stok (kecuali jika batal karena stok fisik memang habis)
-        DB::transaction(function () use ($order, $reason, $restoreStock, $refundStatus) {
+        DB::transaction(function () use ($order, $reason, $restoreStock, $refundStatus, $wasPending) {
+            $locked = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            // Pesanan belum dibayar bisa lebih dulu dilepas oleh webhook 'cancel' Midtrans
+            // atau proses expired, yang SUDAH mengembalikan stok.
+            $alreadyReleased = $wasPending
+                && in_array($locked->status, [Order::STATUS_CANCELLED, Order::STATUS_EXPIRED], true);
+
             $order->loadMissing('orderDetails.productVariant');
 
-            if ($restoreStock) {
+            if ($restoreStock && ! $alreadyReleased) {
                 foreach ($order->orderDetails as $detail) {
                     $detail->productVariant?->increment('stock', $detail->quantity);
                 }
@@ -85,7 +114,7 @@ class OrderCancellationService
                 'status'              => Order::STATUS_CANCELLED,
                 // Pembayaran yang belum selesai ikut berstatus 'failed', sama seperti saat
                 // Midtrans mengirim notifikasi cancel/expire. Yang sudah 'paid' tidak diubah.
-                'payment_status'      => $order->payment_status === 'pending' ? 'failed' : $order->payment_status,
+                'payment_status'      => $locked->payment_status === 'pending' ? 'failed' : $locked->payment_status,
                 'shipping_status'     => $order->biteshipOrder ? 'cancelled' : $order->shipping_status,
                 'cancelled_at'        => now(),
                 'cancelled_by'        => 'admin',
@@ -121,7 +150,7 @@ class OrderCancellationService
         Biteship::orders()->cancel(
             $biteship->biteship_order_id,
             $reasonCode,
-            $reasonCode === 'others' ? Str::limit($reason, 200, '') : null,
+            $reasonCode === 'others' ? \Illuminate\Support\Str::limit($reason, 200, '') : null,
         );
 
         $biteship->update(['biteship_status' => 'cancelled']);
