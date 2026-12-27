@@ -223,6 +223,10 @@
                                         Pesanan sudah sampai dan selesai
                                     @elseif ($order->status === \App\Models\Order::STATUS_SHIPPED)
                                         Pesanan sedang dalam pengiriman
+                                    @elseif ($order->status === \App\Models\Order::STATUS_CANCELLED)
+                                        Pesanan dibatalkan
+                                    @elseif ($order->status === \App\Models\Order::STATUS_EXPIRED)
+                                        Pesanan kedaluwarsa
                                     @else
                                         Pesanan sedang diproses
                                     @endif

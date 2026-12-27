@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Midtrans\Config as MidtransConfig;
 use Midtrans\Transaction;
-
+use App\Models\PromoCode;
 class OrderCancellationService
 {
     /**
@@ -108,6 +108,12 @@ class OrderCancellationService
                 foreach ($order->orderDetails as $detail) {
                     $detail->productVariant?->increment('stock', $detail->quantity);
                 }
+            }
+
+            if ($wasPending && ! $alreadyReleased && $order->promo_code_id) {
+                PromoCode::where('id', $order->promo_code_id)
+                    ->where('used_count', '>', 0)
+                    ->decrement('used_count');
             }
 
             $order->update([
